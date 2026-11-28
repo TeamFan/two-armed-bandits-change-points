@@ -292,7 +292,6 @@ def stage_noise_window(R):
     df = pd.DataFrame(rows)
     df.to_csv(os.path.join(RES, "noise_window.csv"), index=False)
     fig, axes = plt.subplots(1, 2, figsize=(8, 2.8), sharex=True)
-    L_T = math.log(4 * T * T)
     for b, c in zip((0.0, 0.25, 0.5, 1.0), plt.cm.plasma(np.linspace(0, 0.8, 4))):
         d = df[(df.b == b) & df.aware]
         for ax, ph in zip(axes, (1, 2)):

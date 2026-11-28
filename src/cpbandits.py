@@ -64,6 +64,13 @@ class NoiseSchedule:
     levels: np.ndarray
     level_of_round: np.ndarray  # int array, length T
 
+    def __post_init__(self) -> None:
+        self.levels = np.asarray(self.levels, dtype=float)
+        self.level_of_round = np.asarray(self.level_of_round, dtype=np.int8)
+        assert self.levels.ndim == 1 and len(self.levels) >= 1, "levels must be non-empty 1D"
+        assert np.all(self.levels >= 0.0), "Laplace scales must be nonnegative"
+        assert np.all(np.diff(self.levels) >= 0.0), "levels must be sorted ascending"
+
     @staticmethod
     def none(T: int) -> "NoiseSchedule":
         return NoiseSchedule(np.array([0.0]), np.zeros(T, dtype=np.int8))

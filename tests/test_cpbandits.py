@@ -31,6 +31,11 @@ class TestRadius(unittest.TestCase):
         r = laplace_radius(n, n * (1 + 2 * b * b), b, L, time_varying=False)
         self.assertAlmostEqual(r, math.sqrt(2 * (1 + 2 * b * b) * L / n) + b * L / n)
 
+    def test_time_varying_scale_matches_eq20(self):
+        n, V, bmax, L = 40.0, 95.0, 1.25, math.log(1000.0)
+        r = laplace_radius(n, V, bmax, L, time_varying=True)
+        self.assertAlmostEqual(r, (2.0 * math.sqrt(V * L) + bmax * L) / n)
+
 
 class TestSchedule(unittest.TestCase):
     def test_budget_is_respected(self):
@@ -69,6 +74,8 @@ class TestSimulator(unittest.TestCase):
                 self.assertAlmostEqual(float(res.extras["est"][t - 1, 0, i]), est, places=5)
                 a1 = sum(1 for _, ph in win if ph == 0) / len(win)
                 self.assertAlmostEqual(float(res.extras["alpha"][t - 1, 0, i, 0]), a1, places=6)
+                a2 = sum(1 for _, ph in win if ph in (0, 1)) / len(win)
+                self.assertAlmostEqual(float(res.extras["alpha"][t - 1, 0, i, 1]), a2, places=6)
 
     def test_plain_window_never_revisits_stale_arm(self):
         """After tau2 arm 1 becomes best, but the plain sliding window keeps a stale estimate."""
