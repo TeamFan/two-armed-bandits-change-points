@@ -54,7 +54,7 @@
   },
   "budget": {
     "replications": 200,
-    "seconds": 26.9,
+    "seconds": 26.8,
     "E": 60000.0,
     "h": 2000,
     "rho_uniform": 0.13333333333333333

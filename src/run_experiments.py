@@ -228,6 +228,9 @@ def phase_stats(pr):
     for ph in range(3):
         out[f"p{ph}_mean"] = float(pr[:, ph].mean())
         out[f"p{ph}_se"] = float(pr[:, ph].std(ddof=1) / math.sqrt(n))
+    p12 = pr[:, 1] + pr[:, 2]
+    out["p12_mean"] = float(p12.mean())
+    out["p12_se"] = float(p12.std(ddof=1) / math.sqrt(n))
     out["total_mean"] = float(pr.sum(1).mean())
     return out
 
@@ -330,8 +333,8 @@ def stage_budget(R):
     fig, ax = plt.subplots(figsize=(4.6, 2.9))
     for w, c in zip((300, 1000, 3000), ("#1f6fb2", "#2e8b57", "#c0392b")):
         d = df[df.window == w]
-        tot = (d.p1_mean + d.p2_mean).values
-        se = np.sqrt(d.p1_se ** 2 + d.p2_se ** 2).values
+        tot = d.p12_mean.values
+        se = d.p12_se.values
         ref = tot[d.uniform.values][0]
         ax.errorbar(d.rho, tot / ref, yerr=1.96 * se / ref, fmt="o-", ms=3, color=c, capsize=2,
                     label=f"w = {w} (uniform: {ref:.0f})")

@@ -167,6 +167,7 @@ def simulate(env: Environment, cfg: PolicyConfig, R: int, seed: int,
     b_round = noise.b()
     noisy = noise.is_noisy and cfg.noise_aware
     time_varying = noise.K > 1
+    time_varying_p1 = len(np.unique(noise.level_of_round[:t1])) > 1
     delta = cfg.delta if cfg.delta is not None else 1.0 / T
     delta_H = float(t1) ** -2
     L_H = math.log(4 * t1 / delta_H)
@@ -174,7 +175,10 @@ def simulate(env: Environment, cfg: PolicyConfig, R: int, seed: int,
     if noisy and time_varying:  # L_* of eq. (20)
         D_T = 1 + math.ceil(math.log2(T))
         L_T = math.log(4 * T * noise.K * D_T / delta)
-        L_H = math.log(4 * t1 * noise.K * D_T / delta_H)
+    if noisy and time_varying_p1:
+        K_p1 = int(len(np.unique(noise.level_of_round[:t1])))
+        D_t1 = 1 + math.ceil(math.log2(t1))
+        L_H = math.log(4 * t1 * K_p1 * D_t1 / delta_H)
     kappa = cfg.radius_scale
 
     # cumulative (phase-1) statistics
@@ -221,7 +225,7 @@ def simulate(env: Environment, cfg: PolicyConfig, R: int, seed: int,
             if k == 0:
                 n_, mean_ = cum_n, cum_s / np.maximum(cum_n, 1)
                 if noisy:
-                    rad = laplace_radius(n_, cum_V, cum_bmax, L_H, time_varying)
+                    rad = laplace_radius(n_, cum_V, cum_bmax, L_H, time_varying_p1)
                 else:
                     rad = np.sqrt(2 * L_H / np.maximum(n_, 1))
             else:
