@@ -20,8 +20,11 @@ Variants after tau1
                 arms at tau2), keep the other arm.
 ``reset_all``   discard both windows at both change points (ignores the asymmetry).
 
+bounded_reset   arm-aware reset with the bounded-reward Hoeffding radius.
+posterior       arm-aware reset with independent beta posteriors.
+
 With Laplace noise, observation y_t = x_t + Z_t, Z_t ~ Laplace(0, b_t), and the radius
-is the sub-gamma bound of part (d): (19) for a constant scale and (20) for a schedule
+is the sub-gamma bound of part (d): one for a constant scale and one for a schedule
 with K distinct scales.
 """
 from __future__ import annotations
@@ -81,7 +84,7 @@ class NoiseSchedule:
 
     @staticmethod
     def blocks(T: int, blocks: list[tuple[int, int]], budgets: list[float], c: float = 1.0) -> "NoiseSchedule":
-        """Equation (24): rounds of block l (1-based [start, end]) get eps_t = E_l / h_l, b_t = c h_l / E_l.
+        """Rounds of block l (1-based [start, end]) get eps_t = E_l / h_l, b_t = c h_l / E_l.
 
         Blocks with the same scale share a level, so the schedule has K <= len(blocks) levels.
         """
@@ -114,15 +117,18 @@ class NoiseSchedule:
 
 @dataclass
 class PolicyConfig:
-    variant: str = "sw"            # sw | sw_bias | reset | reset_all
+    variant: str = "sw"            # window or change-aware rule
     window: int = 1000             # w (number of pulls per arm)
     delta: float | None = None     # confidence level after tau1 (default 1/T)
     jump_bound: float = 1.0        # J in the stale-fraction bonus (sw_bias)
     radius_scale: float = 1.0      # multiplies every confidence radius (1 = theory)
-    noise_aware: bool = True       # use the Laplace radius (19)/(20) when there is noise
+    noise_aware: bool = True       # use the Laplace radius when there is noise
+
+    # Upper bound on the number of scales for comparisons at a fixed radius.
+    schedule_levels: int | None = None
 
     def __post_init__(self):
-        assert self.variant in ("sw", "sw_bias", "reset", "reset_all")
+        assert self.variant in ("sw", "sw_bias", "reset", "reset_all", "bounded_reset", "posterior")
         assert self.window >= 1
 
 
@@ -142,8 +148,8 @@ class RunResult:
 def laplace_radius(n, V, bmax, L, time_varying: bool):
     """Confidence radius of a mean of n noisy observations.
 
-    Constant scale, eq. (19):        (sqrt(2 V L) + b L) / n  with V = n (1 + 2 b^2).
-    K-level schedule, eq. (20):      (2 sqrt(V L) + b_max L) / n.
+    Constant scale:        (sqrt(2 V L) + b L) / n  with V = n (1 + 2 b^2).
+    K-level schedule:      (2 sqrt(V L) + b_max L) / n.
     Without noise both reduce to sqrt(2 L / n) (resp. 2 sqrt(L / n)); the noise-free
     case always uses sqrt(2 L / n), the radius of parts (b) and (c).
     """
@@ -166,15 +172,26 @@ def simulate(env: Environment, cfg: PolicyConfig, R: int, seed: int,
     b_levels = noise.levels
     b_round = noise.b()
     noisy = noise.is_noisy and cfg.noise_aware
-    time_varying = noise.K > 1
+    levels = noise.K if cfg.schedule_levels is None else cfg.schedule_levels
+    if not noise.K <= levels <= T:
+        raise ValueError("schedule_levels must cover all scales and cannot exceed T")
+    time_varying = levels > 1
+    if cfg.variant in ("bounded_reset", "posterior") and noise.is_noisy:
+        raise ValueError("bounded and beta comparisons require clean rewards")
+    restart = cfg.variant in ("reset", "reset_all", "bounded_reset", "posterior")
+    if cfg.variant == "posterior":
+        if W < t2 or W < T - t2:
+            raise ValueError("posterior requires complete histories since each reset")
+        draws = np.random.default_rng(np.random.SeedSequence([seed, 417]))
+
     time_varying_p1 = len(np.unique(noise.level_of_round[:t1])) > 1
     delta = cfg.delta if cfg.delta is not None else 1.0 / T
     delta_H = float(t1) ** -2
     L_H = math.log(4 * t1 / delta_H)
     L_T = math.log(4 * T / delta)
-    if noisy and time_varying:  # L_* of eq. (20)
+    if noisy and time_varying:  # L_* for a finite schedule
         D_T = 1 + math.ceil(math.log2(T))
-        L_T = math.log(4 * T * noise.K * D_T / delta)
+        L_T = math.log(4 * T * levels * D_T / delta)
     if noisy and time_varying_p1:
         K_p1 = int(len(np.unique(noise.level_of_round[:t1])))
         D_t1 = 1 + math.ceil(math.log2(t1))
@@ -211,15 +228,18 @@ def simulate(env: Environment, cfg: PolicyConfig, R: int, seed: int,
 
     for t in range(1, T + 1):
         k = 0 if t <= t1 else (1 if t <= t2 else 2)
-        if t == t1 + 1 and cfg.variant in ("reset", "reset_all"):
-            reset_arms([0] if cfg.variant == "reset" else [0, 1])
-        if t == t2 + 1 and cfg.variant in ("reset", "reset_all"):
+        if t == t1 + 1 and restart:
+            reset_arms([0, 1] if cfg.variant == "reset_all" else [0])
+        if t == t2 + 1 and restart:
             reset_arms([0, 1])
 
         # ---------------- index computation ----------------
         if forced_policy == "round_robin":
             a = np.full(R, (t - 1) % 2)
-        elif t <= 2:
+        elif k > 0 and cfg.variant == "posterior":
+            # Beta(1,1) priors. Keep policy draws separate from the reward stream.
+            a = np.argmax(draws.beta(1 + s, 1 + m - s), axis=1)
+        elif k == 0 and t <= 2:
             a = np.full(R, t - 1)
         else:
             if k == 0:
@@ -234,6 +254,8 @@ def simulate(env: Environment, cfg: PolicyConfig, R: int, seed: int,
                     rad = laplace_radius(m, m + 2 * sb2, window_bmax(), L_T, time_varying)
                 else:
                     rad = np.sqrt(2 * L_T / np.maximum(m, 1))
+            if k > 0 and cfg.variant == "bounded_reset":
+                rad *= 0.5
             idx = mean_ + kappa * rad
             if k >= 1 and cfg.variant == "sw_bias":
                 # fraction of window collected before the last change of each arm's mean
@@ -290,7 +312,7 @@ def simulate(env: Environment, cfg: PolicyConfig, R: int, seed: int,
 
 
 def predicted_window(gap: float, L: float, b: float = 0.0) -> float:
-    """Sufficient full-window size: (14) without noise, max of the two conditions behind (23) with noise."""
+    """Sufficient full-window size: ranking margin with or without noise."""
     if b == 0:
         return 32 * L / gap ** 2
     return max(128 * (1 + 2 * b * b) * L / gap ** 2, 8 * b * L / gap)

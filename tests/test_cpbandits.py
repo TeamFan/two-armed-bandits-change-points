@@ -26,12 +26,12 @@ class TestRadius(unittest.TestCase):
         r = laplace_radius(n, n, 0.0, L, time_varying=False)
         np.testing.assert_allclose(r, np.sqrt(2 * L / n))
 
-    def test_constant_scale_matches_eq18(self):
+    def test_constant_scale(self):
         n, b, L = 50.0, 1.5, math.log(2 / 0.05)
         r = laplace_radius(n, n * (1 + 2 * b * b), b, L, time_varying=False)
         self.assertAlmostEqual(r, math.sqrt(2 * (1 + 2 * b * b) * L / n) + b * L / n)
 
-    def test_time_varying_scale_matches_eq20(self):
+    def test_time_varying_scale(self):
         n, V, bmax, L = 40.0, 95.0, 1.25, math.log(1000.0)
         r = laplace_radius(n, V, bmax, L, time_varying=True)
         self.assertAlmostEqual(r, (2.0 * math.sqrt(V * L) + bmax * L) / n)
@@ -90,6 +90,40 @@ class TestSimulator(unittest.TestCase):
         r1 = simulate(env, PolicyConfig("reset", window=300), R=10, seed=2)
         r2 = simulate(env, PolicyConfig("reset_all", window=300), R=10, seed=2)
         self.assertLessEqual(r1.phase_regret(env)[:, 1].mean(), r2.phase_regret(env)[:, 1].mean())
+
+
+class TestPaired(unittest.TestCase):
+    def test_reset_posteriors_share_first_phase(self):
+        env = Environment(60, 20, 40, ENV.means)
+        base = simulate(env, PolicyConfig("reset", 60), 8, 7)
+        for variant in ("posterior", "bounded_reset"):
+            cfg = PolicyConfig(variant, 60)
+            a = simulate(env, cfg, 8, 7, record_estimates=True)
+            np.testing.assert_array_equal(a.regret[:, :20], base.regret[:, :20])
+            np.testing.assert_array_equal(a.extras["m"][:, 0].sum(1)[40:], np.arange(1, 21))
+            with self.assertRaises(ValueError):
+                simulate(env, cfg, 8, 7, noise=NoiseSchedule.constant(60, 0.5))
+
+    def test_laplace_posterior(self):
+        from noisy_posterior import update
+
+        grid = np.array([0.05, 0.4, 0.8])
+        prior = np.array([[0.2, 0.3, 0.5]] * 3)
+        y = np.array([-0.9, 0.5, 2.0])
+        scale = 0.35
+        density = ((1 - grid) * np.exp(-np.abs(y[:, None]) / scale)
+                   + grid * np.exp(-np.abs(1 - y[:, None]) / scale))
+        joint = prior * density
+        np.testing.assert_allclose(update(prior, grid, y, scale), joint / joint.sum(1, keepdims=True))
+
+    def test_paired_budget(self):
+        from paired import allocation, compare
+
+        for rho in (4000 / 30000, 0.25, 0.4, 0.55, 0.7):
+            self.assertAlmostEqual(allocation(rho).total_cost(), 60000, places=5)
+        v = np.arange(12).reshape(4, 3)
+        self.assertAlmostEqual(compare(2 * v, v)["ratio_se"], 0.0)
+        self.assertEqual(compare(v, v)["total_delta"], 0)
 
 
 if __name__ == "__main__":

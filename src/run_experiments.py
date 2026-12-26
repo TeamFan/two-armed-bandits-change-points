@@ -267,9 +267,9 @@ def stage_noise_coverage(R):
             ax.plot(d.n, np.maximum(d.miss_naive / delta, floor), "o-", color="#c0392b", ms=3, label="noise-free radius")
             ax.plot(d.n, np.maximum(d.miss_variance_only / delta, floor), "s-", color="#e67e22", ms=3,
                     label="variance term only")
-            ax.plot(d.n, np.maximum(d.miss_full / delta, floor), "^-", color="#1f6fb2", ms=3, label="radius (18)")
+            ax.plot(d.n, np.maximum(d.miss_full / delta, floor), "^-", color="#1f6fb2", ms=3, label="full radius")
             ax.axhline(1.0, color="k", ls="--", lw=1)
-            ax.set_xscale("log"); ax.set_yscale("log"); ax.set_ylim(floor * 0.8, 20)
+            ax.set_xscale("log"); ax.set_yscale("log"); ax.set_ylim(floor * 0.75, 350 if delta == 0.001 else 15)
             ax.set_title(rf"$b={b}$, $\delta={delta}$", fontsize=9)
         axes[r_, 0].set_ylabel(r"miscoverage / $\delta$")
     for ax in axes[1]:
@@ -330,19 +330,6 @@ def stage_budget(R):
                              window=w, **phase_stats(res.phase_regret(env))))
     df = pd.DataFrame(rows)
     df.to_csv(os.path.join(RES, "budget_allocation.csv"), index=False)
-    fig, ax = plt.subplots(figsize=(4.6, 2.9))
-    for w, c in zip((300, 1000, 3000), ("#1f6fb2", "#2e8b57", "#c0392b")):
-        d = df[df.window == w]
-        tot = d.p12_mean.values
-        se = d.p12_se.values
-        ref = tot[d.uniform.values][0]
-        ax.errorbar(d.rho, tot / ref, yerr=1.96 * se / ref, fmt="o-", ms=3, color=c, capsize=2,
-                    label=f"w = {w} (uniform: {ref:.0f})")
-    ax.axvline(rho0, color="grey", ls=":", lw=1)
-    ax.axhline(1.0, color="k", lw=0.8)
-    ax.set_xlabel(r"share $\rho$ of the budget spent in the two recovery blocks")
-    ax.set_ylabel(r"regret after $\tau_1$ / uniform"); ax.legend(fontsize=7)
-    save(fig, "budget_allocation")
     return dict(E=E, h=h, rho_uniform=rho0)
 
 
