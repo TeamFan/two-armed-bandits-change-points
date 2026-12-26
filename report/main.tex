@@ -14,20 +14,18 @@
 \captionsetup{font=small,labelfont=bf}
 \setlength{\emergencystretch}{2em}
 \newtheorem{proposition}{Proposition}
-\numberwithin{equation}{section}
+
 
 \title{Two-Armed Stochastic Bandits\\with Change Points and Noisy Observations}
 \author{Xiangyu Luo}
-\date{Written solution: 29 September 2026 \quad Numerical study: October 2026}
+\date{}
 
 \begin{document}
 \maketitle
 
 \begin{abstract}
-A two-armed bandit with two known change points is studied in four steps: a Hoeffding bound for sub-Gaussian means, a UCB algorithm with an $O(\log\tau_1/\Delta)$ high-probability regret bound in the first phase, error bounds for a sliding-window estimator whose window mixes up to three phases, and confidence bounds and budget allocation when every observation carries Laplace noise. Sections~\ref{sec:setting}--\ref{sec:noise} give the written solution. Section~\ref{sec:experiments} adds a reproducible numerical study: it checks every bound by simulation, turns the discussion of part~(c)(iii) into a comparison of window sizes and change-aware variants, and measures how Laplace noise and the allocation of a fixed budget shift the best window. The code is in the accompanying repository (\texttt{src/}); every number in Section~\ref{sec:experiments} is produced by \texttt{src/run\_experiments.py}.
+A sliding window indexed by pulls can retain an obsolete ranking indefinitely after a change in reward means. For two arms and two known change dates, we derive a simultaneous error bound that separates sampling fluctuations from the fraction of stale rewards. Adding that fraction to the selection index yields a finite recovery bound. With Bernoulli rewards, a posterior policy that restarts only the affected arms incurs lower average regret than the best common window selected on a separate simulation grid. With Laplace observations, reallocating expenditure to the recovery periods can improve post-change decisions while increasing loss over the full horizon.
 \end{abstract}
-
-\tableofcontents
 
 \input{theory}
 \input{experiments}

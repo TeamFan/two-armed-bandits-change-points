@@ -2,11 +2,11 @@
 
 \subsection{Setup}
 
-All experiments use Bernoulli rewards, which lie in $[0,1]$ and are therefore $1/4$-, hence $1$-sub-Gaussian, so every bound of Sections~\ref{sec:hoeffding}--\ref{sec:noise} applies. The bandit runs for $T=30{,}000$ rounds with $\tau_1=10{,}000$ and $\tau_2=20{,}000$; each configuration is replicated $200$ times with seeded random streams. The simulator (\texttt{src/cpbandits.py}) vectorizes the replications and keeps, for each arm, a ring buffer of its last $w$ observations together with the phase in which each was collected, so the stale fractions $\alpha_{i,k}(t)$ of \eqref{eq:alpha} are available exactly. Its window statistics are checked against a direct recomputation in the unit tests.
+The three change-point scenarios use Bernoulli rewards. A centred Bernoulli variable has sub-Gaussian variance proxy $1/4$, so the bounds of Sections~\ref{sec:setting}--\ref{sec:noise} apply. The window sweep uses $T=30{,}000$, $\tau_1=10{,}000$, $\tau_2=20{,}000$ and 200 runs per configuration. The paired comparisons use 500 fresh runs. The simulator (\texttt{src/cpbandits.py}) vectorizes the replications and keeps, for each arm, a ring buffer of its last $w$ observations together with the phase in which each was collected, so the stale fractions $\alpha_{i,k}(t)$ of \eqref{eq:alpha} are available exactly. Its window statistics are checked against a direct recomputation in the unit tests.
 
-\paragraph{Policies.} In the first phase all policies run the UCB rule \eqref{eq:ucb} with $\delta=\tau_1^{-2}$. After $\tau_1$ they use the window estimator of part~(c) with the radius $r(m)=\sqrt{2L_T/m}$, $\delta=1/T$, in one of four variants:
+\paragraph{Policies.} In the first phase all policies run the UCB rule \eqref{eq:ucb} with $\delta=\tau_1^{-2}$. In the initial comparison, after $\tau_1$ they use the window estimator of part~(c) with the radius $r(m)=\sqrt{2L_T/m}$, $\delta=1/T$, in one of four variants:
 \begin{itemize}
-\item \emph{SW-UCB}: index $\widehat\mu_i^{\mathrm{SW}}(t)+r(m_i(t))$, the same window across both change points, as stated in part~(c);
+\item \emph{SW-UCB}: index $\widehat\mu_i^{\mathrm{SW}}(t)+r(m_i(t))$, the same window across both change points, with no resets;
 \item \emph{bias-aware SW-UCB}: the same index plus $J\,\alpha_i(t)$, where $\alpha_i(t)$ is the fraction of arm $i$'s window collected before the last change of \emph{its own} mean and $J=1$ is the reward range. By \eqref{eq:range_bias} this is a valid upper bound on the mixing bias, so the index remains optimistic. Because arm~2 does not change at $\tau_1$, its bonus is zero in phase~2; this is the asymmetric treatment suggested in part~(c)(iii);
 \item \emph{arm-aware reset}: discard the history of the arms whose mean changes (arm~1 at $\tau_1$, both arms at $\tau_2$) and restart UCB for them;
 \item \emph{reset both arms}: discard both histories at both change points.
@@ -27,20 +27,21 @@ S3, common shift at $\tau_2$ & $(0.60,0.40)$ & $(0.10,0.40)$ & $(0.50,0.80)$ \\
 \end{center}
 The gaps are $(0.3,0.3,0.3)$ in S1 and $(0.3,0.1,0.6)$ in S2; in both the best arm changes at each change point. In S3 both arms move up by $0.4$ at $\tau_2$ and arm~2 stays best.
 
-\subsection{(a) Hoeffding bound}
+\subsection{Concentration and first-phase regret}
+\paragraph{(a) Hoeffding bound.}
 
-Figure~\ref{fig:hoeffding} compares the bound \eqref{eq:hoeffding} with the empirical tail of $|\widehat\mu_n-\mu|$ for Gaussian, Rademacher and centred Bernoulli$(1/2)$ samples ($2\times10^5$ samples per point). The bound holds everywhere. It is closest for Gaussian samples, whose variance equals the variance proxy, and loose for the bounded distributions, whose variance proxy is smaller than $1$.
+Figure~\ref{fig:hoeffding} compares the bound \eqref{eq:hoeffding} with the empirical tail of $|\widehat\mu_n-\mu|$ for Gaussian, Rademacher and centred Bernoulli$(1/2)$ samples ($2\times10^5$ samples per point). The empirical exceedance rates stay below the curve on this grid. Both the standard Gaussian and the symmetric Rademacher have variance $1$. The latter has bounded support and discrete sample means, visible as steps in its tail. The centred Bernoulli has half the amplitude of the Rademacher and one quarter of its variance. Each empirical probability is a count divided by $200{,}000$. At small tail probabilities this sampling resolution limits the comparison. An empty tail corresponds to a one-sided 95\% binomial upper limit of $1-0.05^{1/200000}\simeq1.50\times10^{-5}$ at a fixed threshold.
 
 \begin{figure}[H]
 \centering
 \includegraphics[width=\linewidth]{hoeffding.pdf}
-\caption{Empirical tail probabilities (coloured) and the bound $2e^{-nt^2/2}$ (black).}
+\caption{Empirical tail probabilities (coloured) and the bound $\min\{1,2e^{-nt^2/2}\}$ (black).}
 \label{fig:hoeffding}
 \end{figure}
 
-\subsection{(b) Phase-1 regret}
+\paragraph{(b) Phase-1 regret.}
 
-Table~\ref{tab:ucb} and Figure~\ref{fig:ucb} report the phase-1 regret of the UCB rule for $\tau_1\in\{10^3,3\cdot10^3,10^4,3\cdot10^4\}$ and $\Delta\in\{0.1,0.2,0.3,0.5\}$ (means $0.5\pm\Delta/2$). None of the $3{,}200$ runs exceeds bound \eqref{eq:ucb_bound}; the largest regret is $47\%$ of the bound. For $\Delta=0.1$ and $\tau_1\le10^4$ the bound is the trivial $H\Delta$, because $8L_H/\Delta^2$ exceeds $H$. The product $\Delta R(1{:}\tau_1)$ grows linearly in $\log\tau_1$ (right panel), with slope $7.5$--$9.8$ against $8\log(4H^3)/\log H\approx25$ in the bound: the rate $O(\log\tau_1/\Delta)$ is visible, and the constant of the analysis is conservative by a factor of $2.5$ to $3$.
+Table~\ref{tab:ucb} and Figure~\ref{fig:ucb} report the phase-1 regret of the UCB rule for $\tau_1\in\{10^3,3\cdot10^3,10^4,3\cdot10^4\}$ and $\Delta\in\{0.1,0.2,0.3,0.5\}$ (means $0.5\pm\Delta/2$). None of the $3{,}200$ runs exceeds bound \eqref{eq:ucb_bound}; the largest regret is $47\%$ of the bound. For $\Delta=0.1$ and $\tau_1\le10^4$ the bound is the trivial $H\Delta$, because $8L_H/\Delta^2$ exceeds $H$. Fitting $\Delta R(1{:}H)$ against $\log H$ across the four horizons gives slopes from $7.54$ to $9.84$. For comparison, the logarithmic branch of the upper bound has slope $24$ after multiplication by $\Delta$. The slopes describe the finite grid; the smallest gap also reaches the linear branch of the bound.
 
 \begin{table}[H]
 \centering
@@ -119,21 +120,43 @@ S3 & SW-UCB & 50 & 13.1 & $\le 1{,}000$ & 0.0 \\
 \end{tabular}
 \end{table}
 
-Five observations follow.
+\paragraph{Stale rankings.}
+In S1 the mean loss in phase~3 ranges from $2{,}865$ to $3{,}000$ for plain SW-UCB with $w\le5{,}000$, close to the maximum of $3{,}000$. Once both windows fill, their radii cancel. Evidence about the newly optimal arm~1 remains scarce because the policy still ranks it below arm~2. At $w=50$, the bonus reduces this loss from $2{,}907$ to $14$. The simultaneous ranking guarantee in \eqref{eq:wprec} covers all observed windows. A criterion based on mean regret tolerates occasional errors and favours much shorter windows in this experiment.
 
-\begin{enumerate}
-\item \textbf{The window mechanism alone does not guarantee fresh samples.} In S1 and S2 the best arm after $\tau_2$ is arm~1, which was rarely pulled in phase~2. Its window is full of phase-2 observations and does not change while the arm is not selected, so plain SW-UCB keeps the stale ranking: in S1 it pays about $3{,}000$, i.e.\ the full gap in almost every round of phase~3, for every $w\le5{,}000$. This is the requirement stated at the end of part~(c)(iii), and it is not a matter of choosing $w$.
-\item \textbf{The confidence radius does not explore when both windows are full.} Once both windows hold $w$ observations, the two radii $r(w)$ are equal and cancel in the comparison of indices, so the rule reduces to comparing window means. Exploration of an unselected arm therefore has to come from elsewhere. The stale-fraction bonus provides it: it is largest for an arm whose window predates its own change, and it vanishes after $w$ fresh pulls. With this bonus the regret in S1 falls from $2{,}907$ to $14$ in phase~3 at $w=50$.
-\item \textbf{The sufficient window of \eqref{eq:wprec} is very conservative.} Because the comparison is between window means, the relevant precision is that of the means themselves, of order $\sqrt{\mathrm{Var}/w}$, not the union-bound radius $\sqrt{2L_T/w}$ with $L_T\approx22$. The best windows are $50$--$200$ pulls, one to two orders of magnitude below $32L_T/g^2$, and beyond them regret grows almost linearly in $w$, as the renewal cost \eqref{eq:renewal} predicts.
-\item \textbf{Whether one window suffices depends on the gaps.} In S1, where the phase-2 and phase-3 gaps are equal, $w=50$ is best in both phases. In S2 the bias-aware policy is best at $w=200$ in phase~2 (gap $0.1$) and at $w=50$ in phase~3 (gap $0.6$); a common window loses either about $55$ in phase~2 ($w=50$: $87.6$ against $31.9$) or $43$ in phase~3 ($w=200$: $61.2$ against $18.1$). The small gap needs averaging, the large one fast renewal, which is the conflict described in part~(c)(iii).
-\item \textbf{A two-arm shift need not be harder.} In S3 both arms move by the same amount and the ranking is unchanged. The stale biases of the two windows have the same sign, and plain SW-UCB has zero regret in phase~3 for every $w\le 1{,}000$ (and $<0.35$ for larger $w$). The bias-aware policy explores arm~1 because its window is stale, and pays $13$--$761$ for information that is not needed. This is the cancellation described in part~(c)(iii): the jump directions matter, not only the number of arms that change.
-\end{enumerate}
+\paragraph{Choosing one window.}
+At the two equal post-change gaps of S1, the smallest tested bias-aware window ($w=50$) minimises both phase means. The minima in S2 point in different directions. At gap $0.1$, averaging over 200 pulls reduces phase-2 regret from $87.6$ at $w=50$ to $31.9$. At gap $0.6$, the same increase in memory raises phase-3 regret from $18.1$ to $61.2$. The best combined value on this grid is $73.1$ at $w=100$. The separate minima in Table~\ref{tab:window} come from different trajectories. A policy switching between their windows would inherit the earlier sampling history, so adding the minima would give an unreliable estimate of its performance.
 
-The two reset variants have nearly the same regret in all scenarios (within $6$ in every phase). Keeping arm~2's history at $\tau_1$ is worth little here because arm~2 was the worse arm in phase~1 and has few samples to keep. Resets also restart the conservative UCB radius, so their regret ($59$--$154$ per phase) exceeds that of the bias-aware window with a small $w$.
+\paragraph{A common shift.}
+In S3 the ranking survives the second change. Plain SW-UCB incurred zero phase-3 loss in the 200 runs at each $w\le1{,}000$. The bias-aware policy pays to explore arm~1 even when the order persists. Exact cancellation in the estimated gap requires equal stale fractions once phase-1 observations leave the windows. Unequal sampling can give the two arms different biases even with identical shifts.
+
+\subsection{Choosing a policy at known change dates}
+
+For each scenario, select the common $w$ with the lowest mean combined regret in phases~2 and~3 of the sweep. Freeze this choice and compare with three arm-aware restarts on fresh reward streams. The first uses the radius $r$; the second uses $r/2$ for bounded rewards. The third uses Thompson sampling for Bernoulli observations, following \href{https://proceedings.mlr.press/v23/agrawal12.html}{Agrawal and Goyal (2012)}. For arm $i$ with $S_i$ successes in $n_i$ retained observations, draw
+\[
+\theta_i\sim\operatorname{Beta}(1+S_i,1+n_i-S_i),\qquad I_t=\arg\max_i\theta_i
+\]
+independently across arms. Clearing both counts restores the uniform prior on a changed arm. At the first change, arm~2 keeps all its observations. Each pair shares the same phase-1 UCB decisions and a uniform draw per round for the reward. An independent stream supplies the posterior draws. All policies observe the change dates and affected arms; the simulator alone uses the means to realise rewards and score actions.
+
+\begin{table}[htbp]
+\centering\small
+\caption{Mean pseudo-regret over phases~2 and~3 combined, with 500 fresh runs per scenario. The final column gives the posterior mean loss minus the window mean loss and its pointwise 95\% Monte Carlo interval, using the standard error of paired differences.}
+\label{tab:paired}
+\begin{tabular}{crrrrrr}
+\toprule
+ & $w$ & Window & Reset $r$ & Reset $r/2$ & Posterior & Difference [95\% interval] \\
+\midrule
+S1 & 50 & 29.68 & 195.13 & 60.02 & 16.35 & $-13.33$ [$-14.04,-12.62$] \\
+S2 & 100 & 72.47 & 210.74 & 77.75 & 20.94 & $-51.53$ [$-56.32,-46.74$] \\
+S3 & 50 & 28.40 & 197.62 & 60.04 & 16.07 & $-12.34$ [$-12.92,-11.75$] \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+The bounded radius reduces the cost of exploring after resets by more than half. The posterior rule has the lowest mean among these policies in all three scenarios. S2 shows the largest difference. Its phase-2 loss falls from $39.72$ to $16.97$ and phase-3 loss from $32.75$ to $3.96$ relative to the selected window. The empirical 95th percentile of combined loss falls from $144.23$ to $37.71$. The first-phase rule is common, so the same paired mean differences apply to full-horizon regret.
 
 \subsection{(d) Laplace noise}
 
-\paragraph{Coverage of the confidence radius.} Figure~\ref{fig:coverage} compares three radii for means of $n$ Bernoulli$(1/2)$ rewards with added $\mathrm{Laplace}(0,b)$ noise ($4\times10^5$ samples per point): the noise-free radius of part~(a), a radius that only inflates the variance proxy to $1+2b^2$, and the full radius \eqref{eq:rb}. The noise-free radius fails as soon as the noise is non-negligible: at $b=1$ its miscoverage is $1.4$ times $\delta=0.05$ and $10$--$23$ times $\delta=10^{-3}$; at $b=2$ it reaches $174$ times $\delta=10^{-3}$. The variance-only radius is adequate at $\delta=0.05$ but fails in the tail, at $\delta=10^{-3}$ for single observations ($1.3\delta$ for $b=1$, $3.1\delta$ for $b=2$) and for $n=2$ at $b=2$ ($1.4\delta$), because the Laplace distribution is not sub-Gaussian. The full radius \eqref{eq:rb} is valid in all cases, with miscoverage at most $0.04\delta$. This confirms the remark after \eqref{eq:rb}: the linear term $b\log(2/\delta)/n$ is needed.
+\paragraph{Coverage of the confidence radius.} Figure~\ref{fig:coverage} compares three radii for means of $n$ Bernoulli$(1/2)$ rewards with added $\mathrm{Laplace}(0,b)$ noise ($4\times10^5$ samples per point): the noise-free radius of part~(a), a radius that only inflates the variance proxy to $1+2b^2$, and the full radius \eqref{eq:rb}. At $b=1$ the largest miscoverage of the noise-free radius is $1.47$ times $\delta=0.05$ and about $23$ times $\delta=10^{-3}$; at $b=2$ it reaches $174$ times $\delta=10^{-3}$. The variance-only radius is adequate at $\delta=0.05$ but fails in the tail, at $\delta=10^{-3}$ for single observations ($1.3\delta$ for $b=1$, $3.1\delta$ for $b=2$) and for $n=2$ at $b=2$ ($1.4\delta$), because the Laplace distribution is not sub-Gaussian. The largest empirical miscoverage for \eqref{eq:rb} is $0.0421\delta$. The contrast is strongest for short samples, where the linear tail term contributes most.
 
 \begin{figure}[H]
 \centering
@@ -142,7 +165,7 @@ The two reset variants have nearly the same regret in all scenarios (within $6$ 
 \label{fig:coverage}
 \end{figure}
 
-\paragraph{Noise shifts the best window upward.} Figure~\ref{fig:noisewindow} repeats the window sweep of scenario S1 for the bias-aware policy with a constant scale $b\in\{0,0.25,0.5,1\}$ and the noisy radius \eqref{eq:noisy_sw}. The window that minimizes the regret after $\tau_1$ grows with the noise: $w=50$ for $b\le0.25$, $100$ for $b=0.5$ and $200$ for $b=1$, where the total regret after $\tau_1$ is $29$, $36$, $70$ and $174$ respectively. Small windows suffer most from the noise ($w=50$: $15\to225$ in phase~2 as $b$ goes from $0$ to $1$), while for $w\ge1{,}000$ the renewal cost dominates and the curves coincide. This is the direction predicted by \eqref{eq:wnoise}: noisier observations require more averaging, at the price of slower renewal.
+\paragraph{Noise shifts the best window upward.} Figure~\ref{fig:noisewindow} repeats the window sweep of scenario S1 for the bias-aware policy with a constant scale $b\in\{0,0.25,0.5,1\}$ and the noisy radius \eqref{eq:noisy_sw}. The window that minimizes the regret after $\tau_1$ grows with the noise: $w=50$ for $b\le0.25$, $100$ for $b=0.5$ and $200$ for $b=1$, where the total regret after $\tau_1$ is $29$, $36$, $70$ and $174$ respectively. Small windows suffer most from the noise ($w=50$: $15\to225$ in phase~2 as $b$ goes from $0$ to $1$), while for $w\ge1{,}000$ the renewal cost dominates much of the variation. This is the direction predicted by \eqref{eq:wnoise}: noisier observations require more averaging, at the price of slower renewal.
 
 \begin{figure}[H]
 \centering
@@ -151,15 +174,44 @@ The two reset variants have nearly the same regret in all scenarios (within $6$ 
 \label{fig:noisewindow}
 \end{figure}
 
-\paragraph{Allocating a fixed budget.} With $c=1$ and a total budget $E=2T$, uniform spending gives $b_t=0.5$. Following \eqref{eq:blocks}, the horizon is split into three stable blocks and two recovery blocks of $h=2{,}000$ rounds after $\tau_1$ and $\tau_2$; a share $\rho$ of $E$ is spent in the recovery blocks and the rest is spread over the stable blocks in proportion to their lengths ($\rho=2h/T\approx0.13$ is uniform spending). The policy is the bias-aware window, using the constant-scale radius \eqref{eq:noisy_sw} in phase~1 (where $b_t$ is constant) and the time-varying radius \eqref{eq:noisy_sw_tv} after $\tau_1$ whenever $K>1$ (and \eqref{eq:noisy_sw} under uniform spending). Figure~\ref{fig:budget} shows the regret after $\tau_1$ relative to uniform spending. Moderate concentration helps every window: at $\rho=0.25$ (recovery scale $0.27$, stable scale $0.58$) the regret drops by $1.9\%$, $2.5\%$ and $1.7\%$ for $w=300$, $1{,}000$ and $3{,}000$. Stronger concentration helps only the longest window ($-6.6\%$ at $\rho=0.7$ for $w=3{,}000$) and hurts the shorter ones ($+9.5\%$ for $w=300$), whose windows consist mostly of stable-block observations with scale up to $1.44$. This matches the last paragraph of part~(d): budget concentrated around the changes must be balanced against the accuracy of the stable blocks, and the balance depends on $w$. The effects are small in this scenario because the gaps are large compared with the noise; they would grow with smaller budgets or gaps.
+\subsection{Recovery spending and full-horizon regret}
 
-\begin{figure}[H]
+With $c=1$ and total expenditure $E=2T$, uniform spending gives $b_t=0.5$. Allocate a share $\rho$ to two recovery blocks of $h=2{,}000$ rounds immediately after the changes and spread the remainder uniformly across the other rounds. Equation~\eqref{eq:blocks} gives $b_{\rm rec}=2h/(\rho E)$ and $b_{\rm stable}=(T-2h)/[(1-\rho)E]$. The uniform share is $2h/T=2/15$. Each comparison in S1 shares 500 streams of reward uniforms and standard Laplace innovations. Phase~1 uses the constant-scale radius. Thereafter every allocation uses \eqref{eq:noisy_sw_tv} with the same upper bound $K=2$, including uniform expenditure. Using the tighter constant-scale radius for the uniform benchmark changes the paired post-change mean by at most $0.16$ over the four windows.
+
+\begin{figure}[htbp]
 \centering
-\includegraphics[width=0.6\linewidth]{budget_allocation.pdf}
-\caption{Regret after $\tau_1$ relative to uniform spending, as a function of the share of the budget spent in the recovery blocks (dotted line: uniform). 95\% confidence intervals over 200 runs.}
+\includegraphics[width=0.74\linewidth]{budget_allocation.pdf}
+\caption{Ratio of mean post-change loss to the uniform benchmark for each window. For paired losses $(X,Y)$ with $Y$ uniform, $q=\bar X/\bar Y$. Bars use $1.96\,\mathrm{sd}(X-qY)/(\sqrt{500}\,\bar Y)$.}
 \label{fig:budget}
 \end{figure}
 
-\subsection{Summary}
+At $w=100$, increasing $\rho$ to $0.25$ reduces mean post-change regret from $69.30$ to $58.10$ (difference $-11.21$, paired standard error $1.33$). It increases phase-1 regret by $15.51$. The net effect is an increase of $4.31$ over the horizon (standard error $2.13$). The long window $w=3{,}000$ benefits more in absolute terms, saving $26.62$ after the changes and $11.10$ in total. Its total loss of $1{,}557.87$ remains far above the $257.12$ of the short window with uniform spending. Relative gains in Figure~\ref{fig:budget} must therefore be read together with the absolute loss.
 
-The simulations confirm every bound of the written solution: the Hoeffding bound, the phase-1 regret bound (never exceeded in $3{,}200$ runs, conservative by a factor of $2.5$ to $3$ in its constant), the window error bounds across both change points, and the Laplace confidence radius, whose linear term is needed in the tail. They also sharpen the discussion of part~(c)(iii). A sliding window over pulls must be combined with a mechanism that refreshes stale arms; a bonus equal to the stale fraction of the window, applied only to arms whose mean has changed, does this and uses the asymmetry between the two change points. With that mechanism, a single window suffices when the post-change gaps are comparable but not when they differ, and a common shift of both arms costs nothing to a policy that does not explore. Laplace noise moves the best window upward, and concentrating a fixed budget around the change points helps only up to a point that depends on the window.
+\paragraph{A likelihood for noisy rewards.}
+Laplace observations can fall outside $[0,1]$. For Bernoulli success probability $p$, marginalising the latent reward gives the density
+\[
+ f(y\mid p,b)=\frac{(1-p)e^{-|y|/b}+p e^{-|y-1|/b}}{2b}.
+\]
+Place equal prior mass at $p_j=(j-1/2)/M$ for $j=1,\ldots,M$. After observing $y$, multiply the chosen arm's weights by $f(y\mid p_j,b_t)$ and normalise. Sampling one value per arm and breaking ties uniformly implements Thompson sampling on this finite grid. The updates retain observations of the unchanged arm, with each likelihood evaluated at its actual scale. The likelihood policy runs from round one. Comparing allocations within this policy holds the decision rule fixed throughout the horizon.
+
+On 500 runs with $M=80$, the five shares in increasing order give total mean losses $55.32$, $44.82$, $47.47$, $57.93$ and $88.15$. We fixed $\rho=0.25$ and repeated the comparison with uniform spending on 500 independent pairs at $M=160$. Mean total loss falls from $54.19$ to $45.04$ (difference $-9.15$, 95\% paired interval $[-10.18,-8.12]$). The loss in phase~1 increases by $3.02$ while later phases save $12.18$. Whether extra spending near changes pays for itself thus depends on how the policy extracts information from later observations.
+
+\paragraph{Treating initial learning as a recovery period.}
+The rise in phase-1 loss suggests a third allocation. Give the first $2{,}000$ rounds of \emph{each} phase $E/8$. Each opening round then costs $3.75$, the same rate as in the two recovery periods at $\rho=0.25$. Allocate the remaining $5E/8$ evenly across $24{,}000$ rounds, or $1.5625$ per round. This changes when the learner receives precise observations while keeping the sum $6{,}000(3.75)+24{,}000(1.5625)=60{,}000$.
+
+\begin{table}[htbp]
+\centering\small
+\caption{Likelihood policy in S1 with $M=160$. The three allocations use a common fresh set of 500 paths. The last column gives the empirical 95th percentile of combined phase-2 and phase-3 pseudo-regret.}
+\label{tab:open}
+\begin{tabular}{lrrrrr}
+\toprule
+Allocation & Phase 1 & Phase 2 & Phase 3 & Total & Post-change P95 \\
+\midrule
+Uniform &17.80 &17.43 &17.89 &53.12 &57.90 \\
+After both changes &20.69 &11.25 &11.21 &43.16 &37.52 \\
+All three openings &12.01 &11.40 &11.44 &34.85 &37.52 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+The three-block allocation saves $8.31$ relative to the two-block rule (95\% paired interval $[7.31,9.30]$). Almost all of this gain comes from the first phase. The later losses rise by only $0.37$ in total (Table~\ref{tab:open}). A new arm starts with a diffuse prior. Precise early observations affect many subsequent choices, whereas a draw near the end of a phase has little time to affect the ranking. This mechanism makes the first few observations valuable even before any change occurs. The comparison uses equally long phases with known boundaries. Uncertain dates would require a way to decide when to start spending the concentrated budget.
