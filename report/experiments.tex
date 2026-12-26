@@ -4,7 +4,11 @@
 
 The three change-point scenarios use Bernoulli rewards. A centred Bernoulli variable has sub-Gaussian variance proxy $1/4$, so the bounds of Sections~\ref{sec:setting}--\ref{sec:noise} apply. The window sweep uses $T=30{,}000$, $\tau_1=10{,}000$, $\tau_2=20{,}000$ and 200 runs per configuration. The paired comparisons use 500 fresh runs. The simulator (\texttt{src/cpbandits.py}) vectorizes the replications and keeps, for each arm, a ring buffer of its last $w$ observations together with the phase in which each was collected, so the stale fractions $\alpha_{i,k}(t)$ of \eqref{eq:alpha} are available exactly. Its window statistics are checked against a direct recomputation in the unit tests.
 
-\paragraph{Policies.} In the first phase all policies run the UCB rule \eqref{eq:ucb} with $\delta=\tau_1^{-2}$. In the initial comparison, after $\tau_1$ they use the window estimator of part~(c) with the radius $r(m)=\sqrt{2L_T/m}$, $\delta=1/T$, in one of four variants:
+\paragraph{Policies.} The noiseless window sweep and paired restart comparisons share
+the phase-1 UCB rule \eqref{eq:ucb} with $\delta=\tau_1^{-2}$.
+In the sweep, SW-UCB counts pulls of the individual arm.
+After $\tau_1$ the four variants use the radius
+$r(m)=\sqrt{2L_T/m}$ with $\delta=1/T$.
 \begin{itemize}
 \item \emph{SW-UCB}: index $\widehat\mu_i^{\mathrm{SW}}(t)+r(m_i(t))$, the same window across both change points, with no resets;
 \item \emph{bias-aware SW-UCB}: the same index plus $J\,\alpha_i(t)$, where $\alpha_i(t)$ is the fraction of arm $i$'s window collected before the last change of \emph{its own} mean and $J=1$ is the reward range. By \eqref{eq:range_bias} this is a valid upper bound on the mixing bias, so the index remains optimistic. Because arm~2 does not change at $\tau_1$, its bonus is zero in phase~2; this is the asymmetric treatment suggested in part~(c)(iii);
@@ -85,7 +89,21 @@ To test \eqref{eq:phase2} and \eqref{eq:phase3} independently of the selection r
 
 \subsection{(c)(iii) One window for both change points}
 
-Figure~\ref{fig:window} and Table~\ref{tab:window} report the regret in phases~2 and~3 as a function of $w$. The vertical dotted lines mark the sufficient window $32L_T/g^2$ of \eqref{eq:wprec} ($7{,}824$ for $g=0.3$, $1{,}956$ for $g=0.6$; $70{,}413$ for $g=0.1$ lies outside the plot).
+Each point in Figure~\ref{fig:window} uses one value of $w$ across
+both changes. For each choice we simulate 200 trajectories and measure
+regret separately in phases~2 and~3. Table~\ref{tab:window} gives the
+minimum of each phase mean over the grid. The two minima can come
+from different policies. The common window minimizes the sum of the
+two means at the same $w$. The reset policies keep all observations
+since each arm's last restart and supply horizontal reference lines.
+
+The vertical lines show the sampling requirement in \eqref{eq:wprec}.
+Rounding $32L_T/g^2$ up to a whole number of pulls gives $7{,}824$
+for $g=0.3$ and $1{,}956$ for $g=0.6$. At $g=0.1$ the requirement
+rises to $70{,}414$, beyond the horizon. These values allow half the
+gap for sampling fluctuations once both windows are full. To certify
+the ranking, the difference in mixing biases must also lie below
+$g/2$ in absolute value.
 
 \begin{figure}[H]
 \centering
@@ -121,17 +139,25 @@ S3 & SW-UCB & 50 & 13.1 & $\le 1{,}000$ & 0.0 \\
 \end{table}
 
 \paragraph{Stale rankings.}
-In S1 the mean loss in phase~3 ranges from $2{,}865$ to $3{,}000$ for plain SW-UCB with $w\le5{,}000$, close to the maximum of $3{,}000$. Once both windows fill, their radii cancel. Evidence about the newly optimal arm~1 remains scarce because the policy still ranks it below arm~2. At $w=50$, the bonus reduces this loss from $2{,}907$ to $14$. The simultaneous ranking guarantee in \eqref{eq:wprec} covers all observed windows. A criterion based on mean regret tolerates occasional errors and favours much shorter windows in this experiment.
+In S1 the mean loss in phase~3 ranges from $2{,}865$ to $3{,}000$ for plain SW-UCB with $w\le5{,}000$, close to the maximum of $3{,}000$. Once both windows fill, their radii cancel. Evidence about the newly optimal arm~1 remains scarce because the policy still ranks it below arm~2. At $w=50$, the bonus reduces this loss from $2{,}907$ to $14$. A short window can achieve low mean regret even when some rankings
+are wrong. The simultaneous bound guards against errors throughout
+the horizon and therefore calls for more observations.
 
 \paragraph{Choosing one window.}
-At the two equal post-change gaps of S1, the smallest tested bias-aware window ($w=50$) minimises both phase means. The minima in S2 point in different directions. At gap $0.1$, averaging over 200 pulls reduces phase-2 regret from $87.6$ at $w=50$ to $31.9$. At gap $0.6$, the same increase in memory raises phase-3 regret from $18.1$ to $61.2$. The best combined value on this grid is $73.1$ at $w=100$. The separate minima in Table~\ref{tab:window} come from different trajectories. A policy switching between their windows would inherit the earlier sampling history, so adding the minima would give an unreliable estimate of its performance.
+At the two equal post-change gaps of S1, the smallest tested bias-aware window ($w=50$) minimises both phase means. The minima in S2 point in different directions. At gap $0.1$, averaging over 200 pulls reduces phase-2 regret from $87.6$ at $w=50$ to $31.9$. At gap $0.6$, the same increase in memory raises phase-3 regret from $18.1$ to $61.2$. The best combined value on this grid is $73.1$ at $w=100$. Switching windows at $\tau_2$ would retain the earlier sampling history.
+Its loss must be measured on the resulting trajectory.
 
 \paragraph{A common shift.}
 In S3 the ranking survives the second change. Plain SW-UCB incurred zero phase-3 loss in the 200 runs at each $w\le1{,}000$. The bias-aware policy pays to explore arm~1 even when the order persists. Exact cancellation in the estimated gap requires equal stale fractions once phase-1 observations leave the windows. Unequal sampling can give the two arms different biases even with identical shifts.
 
 \subsection{Choosing a policy at known change dates}
 
-For each scenario, select the common $w$ with the lowest mean combined regret in phases~2 and~3 of the sweep. Freeze this choice and compare with three arm-aware restarts on fresh reward streams. The first uses the radius $r$; the second uses $r/2$ for bounded rewards. The third uses Thompson sampling for Bernoulli observations, following \href{https://proceedings.mlr.press/v23/agrawal12.html}{Agrawal and Goyal (2012)}. For arm $i$ with $S_i$ successes in $n_i$ retained observations, draw
+For each scenario we select the bias-aware window with the lowest
+mean combined regret in phases~2 and~3 of the sweep. We hold $w$ fixed
+and compare it with three arm-aware restarts on fresh reward streams.
+The first two use radii $r$ and $r/2$. The third uses Thompson sampling
+\cite{thompson,agrawal}. For arm $i$ with $S_i$ successes in $n_i$
+retained observations, draw
 \[
 \theta_i\sim\operatorname{Beta}(1+S_i,1+n_i-S_i),\qquad I_t=\arg\max_i\theta_i
 \]
@@ -174,9 +200,11 @@ The bounded radius reduces the cost of exploring after resets by more than half.
 \label{fig:noisewindow}
 \end{figure}
 
+\begin{samepage}
 \subsection{Recovery spending and full-horizon regret}
 
-With $c=1$ and total expenditure $E=2T$, uniform spending gives $b_t=0.5$. Allocate a share $\rho$ to two recovery blocks of $h=2{,}000$ rounds immediately after the changes and spread the remainder uniformly across the other rounds. Equation~\eqref{eq:blocks} gives $b_{\rm rec}=2h/(\rho E)$ and $b_{\rm stable}=(T-2h)/[(1-\rho)E]$. The uniform share is $2h/T=2/15$. Each comparison in S1 shares 500 streams of reward uniforms and standard Laplace innovations. Phase~1 uses the constant-scale radius. Thereafter every allocation uses \eqref{eq:noisy_sw_tv} with the same upper bound $K=2$, including uniform expenditure. Using the tighter constant-scale radius for the uniform benchmark changes the paired post-change mean by at most $0.16$ over the four windows.
+With $c=1$ and total expenditure $E=2T$, uniform spending gives $b_t=0.5$. Allocate a share $\rho$ to two recovery blocks of $h=2{,}000$ rounds immediately after the changes and spread the remainder uniformly across the other rounds. Equation~\eqref{eq:blocks} gives $b_{\rm rec}=2h/(\rho E)$ and $b_{\rm stable}=(T-2h)/[(1-\rho)E]$. The uniform share is $2h/T=2/15$. Each comparison in S1 shares 500 streams of reward uniforms and standard Laplace innovations. Phase~1 uses the constant-scale radius. Thereafter every allocation uses \eqref{eq:noisy_sw_tv} with the same upper bound $K=2$, including uniform expenditure. Using the tighter constant-scale radius for the uniform benchmark changes the paired post-change mean by at most $0.16$ over the four windows.\par
+\end{samepage}
 
 \begin{figure}[htbp]
 \centering
@@ -192,14 +220,25 @@ Laplace observations can fall outside $[0,1]$. For Bernoulli success probability
 \[
  f(y\mid p,b)=\frac{(1-p)e^{-|y|/b}+p e^{-|y-1|/b}}{2b}.
 \]
-Place equal prior mass at $p_j=(j-1/2)/M$ for $j=1,\ldots,M$. After observing $y$, multiply the chosen arm's weights by $f(y\mid p_j,b_t)$ and normalise. Sampling one value per arm and breaking ties uniformly implements Thompson sampling on this finite grid. The updates retain observations of the unchanged arm, with each likelihood evaluated at its actual scale. The likelihood policy runs from round one. Comparing allocations within this policy holds the decision rule fixed throughout the horizon.
+Use a uniform prior on $p_j=(j-1/2)/M$, $j=1,\ldots,M$. Each observed
+$y$ multiplies the chosen arm's weights by $f(y\mid p_j,b_t)$ before
+normalisation. Thompson sampling draws once per arm from these weights
+and breaks ties uniformly. The policy starts in round one. At $\tau_1$
+only arm~1 restarts, so arm~2 retains its posterior. At $\tau_2$ both
+arms return to the uniform prior.
 
-On 500 runs with $M=80$, the five shares in increasing order give total mean losses $55.32$, $44.82$, $47.47$, $57.93$ and $88.15$. We fixed $\rho=0.25$ and repeated the comparison with uniform spending on 500 independent pairs at $M=160$. Mean total loss falls from $54.19$ to $45.04$ (difference $-9.15$, 95\% paired interval $[-10.18,-8.12]$). The loss in phase~1 increases by $3.02$ while later phases save $12.18$. Whether extra spending near changes pays for itself thus depends on how the policy extracts information from later observations.
+With $M=80$ and 500 runs, mean total losses at the five increasing shares
+were $55.32$, $44.82$, $47.47$, $57.93$ and $88.15$. We selected
+$\rho=0.25$ and used 500 fresh pairs at $M=160$ to compare it with
+uniform spending. Mean loss fell from $54.19$ to $45.04$
+(difference $-9.15$, 95\% paired interval $[-10.18,-8.12]$).
+Phase~1 cost $3.02$ more and the two later phases saved $12.18$.
 
+\par\noindent\begin{minipage}{\linewidth}
 \paragraph{Treating initial learning as a recovery period.}
-The rise in phase-1 loss suggests a third allocation. Give the first $2{,}000$ rounds of \emph{each} phase $E/8$. Each opening round then costs $3.75$, the same rate as in the two recovery periods at $\rho=0.25$. Allocate the remaining $5E/8$ evenly across $24{,}000$ rounds, or $1.5625$ per round. This changes when the learner receives precise observations while keeping the sum $6{,}000(3.75)+24{,}000(1.5625)=60{,}000$.
-
-\begin{table}[htbp]
+The rise in phase-1 loss suggests a third allocation. Give the first $2{,}000$ rounds of \emph{each} phase $E/8$. Each opening round then costs $3.75$, the same rate as in the two recovery periods at $\rho=0.25$. Allocate the remaining $5E/8$ evenly across $24{,}000$ rounds, or $1.5625$ per round. This changes when the learner receives precise observations while keeping the sum $6{,}000(3.75)+24{,}000(1.5625)=60{,}000$.\par
+\smallskip
+\captionsetup{type=table}
 \centering\small
 \caption{Likelihood policy in S1 with $M=160$. The three allocations use a common fresh set of 500 paths. The last column gives the empirical 95th percentile of combined phase-2 and phase-3 pseudo-regret.}
 \label{tab:open}
@@ -212,6 +251,12 @@ After both changes &20.69 &11.25 &11.21 &43.16 &37.52 \\
 All three openings &12.01 &11.40 &11.44 &34.85 &37.52 \\
 \bottomrule
 \end{tabular}
-\end{table}
+\end{minipage}\par\medskip
 
-The three-block allocation saves $8.31$ relative to the two-block rule (95\% paired interval $[7.31,9.30]$). Almost all of this gain comes from the first phase. The later losses rise by only $0.37$ in total (Table~\ref{tab:open}). A new arm starts with a diffuse prior. Precise early observations affect many subsequent choices, whereas a draw near the end of a phase has little time to affect the ranking. This mechanism makes the first few observations valuable even before any change occurs. The comparison uses equally long phases with known boundaries. Uncertain dates would require a way to decide when to start spending the concentrated budget.
+The three-block allocation saves $8.31$ relative to the two-block rule (95\% paired interval $[7.31,9.30]$). Almost all of this gain comes from the first phase. The later losses rise by only $0.37$ in total (Table~\ref{tab:open}). A new arm starts with a diffuse prior. Precise early observations affect many subsequent choices, whereas a draw near the end of a phase has little time to affect the ranking.
+
+Uniform spending minimizes total noise variance, yet it gives the
+highest mean regret of these three schedules. The difference reflects
+the timing of information. Here the phase boundaries are known and
+equally spaced. With unknown dates the learner would also have to
+decide when to start each recovery block.

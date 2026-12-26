@@ -2,8 +2,10 @@
 
 [Read PDF](https://teamfan.github.io/two-armed-bandits-change-points/bandits-with-change-points.pdf) · [GitHub](report/main.pdf) · [LaTeX](report/main.tex) · [Simulator](src/cpbandits.py) · [Citation](CITATION.cff)
 
-A window indexed by pulls keeps the last observations of an arm even
-when the policy stops playing it. Once both windows fill, identical
+[Garivier and Moulines (2011)](https://doi.org/10.1007/978-3-642-24412-4_16)
+discard observations after a fixed number of rounds. The
+window here counts pulls of each arm. Its observations stay in memory
+while the policy leaves that arm unplayed. Once both windows fill, identical
 confidence bonuses cancel. A poor estimate can then keep the better arm
 out of play after a change.
 
@@ -34,7 +36,9 @@ and 3. The posterior policy uses [Thompson sampling](https://proceedings.mlr.pre
 
 ## Spending a fixed noise budget
 
-With Laplace scale *b* each release costs *c/b*. In S1, allocating 25%
+With Laplace scale *b* each release costs *c/b*. Uniform spending
+minimizes the sum of the noise variances. The regret comparison asks
+when a more precise observation affects later decisions. In S1, allocating 25%
 of the budget to the two recovery periods reduces post-change regret
 by 11.21 for the 100-pull window but raises full-horizon regret by 4.31.
 

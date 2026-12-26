@@ -49,7 +49,10 @@ The indicator $A_s$ is predictable, so $\mathbb E[e^{\lambda A_s\xi_s-\lambda^2A
 \mathbb P(C_h=m,\ |S_h|\ge mu)\le 2e^{-mu^2/2}.
 \end{equation}
 
-\paragraph{Algorithm.} Fix $\delta\in(0,1)$ and set
+\paragraph{Algorithm.}
+An upper confidence bound (UCB) rewards arms whose means remain uncertain
+\cite{auer}. Here the first phase has a known length, so a single
+confidence level covers all its prefixes. Fix $\delta\in(0,1)$ and set
 \[
 L_H=\log\Bigl(\frac{4H}{\delta}\Bigr),\qquad r_H(n)=\sqrt{\frac{2L_H}{n}}.
 \]
@@ -74,7 +77,13 @@ R(1{:}\tau_1)=O\Bigl(\frac{\log\tau_1}{\Delta}\Bigr)\quad\text{with probability 
 
 \section{(c) Sliding-window estimation across the change points}\label{sec:window}
 
-After $\tau_1$, the learner uses a sliding-window estimator: at round $t>\tau_1$, it estimates each arm's mean using only the last $w$ observed pulls of that arm. The learner retains these observations across both changes.
+Two window conventions give different answers when an arm goes unplayed.
+Garivier and Moulines \cite{garivier} use observations from the last
+$w$ rounds. A reward then expires after $w$ rounds even if the learner
+never returns to that arm. Here each arm keeps its own last $w$ pulls
+across both changes. Its oldest reward leaves a full window only when
+the arm is selected again. The bounds and the example below concern
+this second convention.
 
 \subsection*{(i) Error bound after $\tau_1$}
 
@@ -184,7 +193,7 @@ Give an empty window infinite index. Whenever a suboptimal arm $j$ with a nonemp
 \paragraph{Why the bonus matters.}
 Consider deterministic rewards and a full window of observations equal to $0.1$ for arm~1 and $0.4$ for arm~2. Such a history occurs with $w=1$ and first-phase means $(0.1,0.4)$ after the two initial pulls. When arm~1 rises to $0.7$, the two equal radii cancel. Every pull of arm~2 returns $0.4$ and preserves both indices. Plain window UCB consequently loses $0.3H_2$ in the second phase. The stale fraction makes the magnitude of the possible error visible in the selection rule.
 
-For an alternative policy with resets at the known dates, apply \eqref{eq:block} to pull counts measured from each deterministic restart of an arm. For that arm the segment lengths sum to $T$, so at most $T$ prefixes enter the union bound even if the number of pulls in each segment is random. If the rewards are in $[0,1]$, Hoeffding's lemma bounds the centred log moment generating function by $\lambda^2/8$. This replaces $r(m)$ by $r(m)/2$ and reduces the sufficient count for a fresh arm from $8L_T/g^2$ to $2L_T/g^2$.
+For an alternative policy with resets at the known dates, apply \eqref{eq:block} to pull counts measured from each deterministic restart of an arm. For that arm the segment lengths sum to $T$, so at most $T$ prefixes enter the union bound even if the number of pulls in each segment is random. If the rewards are in $[0,1]$, Hoeffding's lemma \cite{hoeffding} bounds the centred log moment generating function by $\lambda^2/8$. This replaces $r(m)$ by $r(m)/2$ and reduces the sufficient count for a fresh arm from $8L_T/g^2$ to $2L_T/g^2$.
 
 \section{(d) Laplace observation noise and a fixed budget}\label{sec:noise}
 
@@ -192,7 +201,12 @@ Suppose each reward at round $t$ is only observed after adding independent noise
 \[
 Y_t=X_{I_t,t}+Z_t,\qquad \varepsilon_t=\frac c{b_t},\qquad E=\varepsilon_{\mathrm{total}}>0,\qquad \sum_{t=1}^T\varepsilon_t=E.
 \]
-The scale is chosen before the observation. Conditional on the past and this scale, $Z_t$ is a fresh Laplace draw independent of the current reward. The cost here concerns a single reward with range of width $1$. A guarantee for an individual contributing several rewards would also require a definition of neighbouring histories and an accounting rule across releases.
+The scale is chosen before the observation. Conditional on the past and this scale, $Z_t$ is a fresh Laplace draw independent of the current reward. For one reward in $[0,1]$, replacing the reward changes it by at most
+one. With $c=1$ the cost follows the sensitivity scaling of the
+Laplace mechanism \cite{dwork}. Here $E$ records expenditure across
+rounds. An individual-level privacy guarantee for repeated contributions
+would require a definition of neighbouring histories and composition
+across releases.
 
 \paragraph{Confidence bound.} First consider independent observations $Y_j=X_j+Z_j$, $1\le j\le n$, with common reward mean $\mu$ and deterministic scales $b_j$. For $Z\sim\mathrm{Laplace}(0,b)$, direct integration gives
 \[
@@ -254,6 +268,26 @@ A concrete budget-feasible family is obtained by partitioning the horizon into i
 \end{equation}
 Then $\sum_t\varepsilon_t=\sum_\ell h_\ell(E_\ell/h_\ell)=E$. A predetermined partition and allocation yield a schedule covered by \eqref{eq:noisy_sw_tv}.
 
-The window and block allocations should be chosen jointly to satisfy the target precision in \eqref{eq:ranking} while limiting renewal costs. At fixed recovery-block length, increasing its allocation reduces the noise of fresh observations. More expenditure is useful when resolving uncertainty can improve decisions over many remaining rounds. Recovery after $\tau_1$ should prioritize fresh pulls of arm 1; recovery after $\tau_2$ must sample both potentially changed arms. The relative allocations depend on the gaps, jump magnitudes and remaining phase lengths.
-
-Stable blocks must retain enough accuracy for the chosen fixed window. If their noise scales are too large, later observations replace earlier accurate ones and inflate both $\sum_{s\in\mathcal W_i(t)}b_s^2$ and $b_{i,*}(t)$. Budget concentration around changes is therefore balanced against maintaining reliable comparisons throughout the stable periods.
+\paragraph{What uniform spending optimizes.}
+Suppose each round in block $\ell$ has a fixed positive weight $a_\ell$.
+The total weighted variance of the added noise is
+\[
+ Q(E_1,\ldots,E_L)
+ =2c^2\sum_{\ell=1}^L \frac{a_\ell h_\ell^3}{E_\ell^2}.
+\]
+Each summand has a positive second derivative for $E_\ell>0$ and
+diverges as its allocation approaches zero. At the unique minimum
+the marginal variance reductions $4c^2a_\ell h_\ell^3/E_\ell^3$ are
+equal. Summing the resulting allocations gives
+\[
+ E_\ell^*=E\,\frac{h_\ell a_\ell^{1/3}}
+                       {\sum_{j=1}^L h_j a_j^{1/3}} .
+\]
+Equal per-round weights thus favour uniform spending. A block with
+eight times the weight would receive twice the expenditure per round.
+For regret, the value of an observation depends on which decisions
+it can still influence. Early observations can change later arm
+choices, while noisy observations in a stable period may displace
+more accurate ones from a short window. The experiments compare
+the resulting losses over both the recovery periods and the full
+horizon.

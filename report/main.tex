@@ -9,6 +9,7 @@
 \usepackage{caption}
 \usepackage{microtype}
 \usepackage[hidelinks]{hyperref}
+\hypersetup{pdfauthor={Xiangyu Luo},pdftitle={Two-Armed Stochastic Bandits with Change Points and Noisy Observations}}
 
 \graphicspath{{../results/figures/}}
 \captionsetup{font=small,labelfont=bf}
@@ -23,6 +24,7 @@
 \clubpenalty=10000
 \widowpenalty=10000
 \displaywidowpenalty=10000
+\AddToHook{cmd/bibitem/before}{\interlinepenalty=10000}
 \begin{document}
 \maketitle
 
@@ -32,5 +34,40 @@ A sliding window indexed by pulls can retain an obsolete ranking indefinitely af
 
 \input{theory}
 \input{experiments}
+
+\begin{thebibliography}{9}
+
+\bibitem{auer}
+P.~Auer, N.~Cesa-Bianchi and P.~Fischer (2002).
+\href{https://doi.org/10.1023/A:1013689704352}{Finite-time analysis of the multiarmed bandit problem}.
+\emph{Machine Learning}, 47, 235--256.
+
+\bibitem{garivier}
+A.~Garivier and E.~Moulines (2011).
+\href{https://doi.org/10.1007/978-3-642-24412-4_16}{On upper-confidence bound policies for switching bandit problems}.
+In \emph{Algorithmic Learning Theory}, 174--188. Springer.
+
+\bibitem{hoeffding}
+W.~Hoeffding (1963).
+\href{https://doi.org/10.1080/01621459.1963.10500830}{Probability inequalities for sums of bounded random variables}.
+\emph{Journal of the American Statistical Association}, 58(301), 13--30.
+
+\bibitem{dwork}
+C.~Dwork and A.~Roth (2014).
+\href{https://doi.org/10.1561/0400000042}{The algorithmic foundations of differential privacy}.
+\emph{Foundations and Trends in Theoretical Computer Science}, 9(3--4), 211--407.
+
+\bibitem{thompson}
+W.~R. Thompson (1933).
+\href{https://doi.org/10.1093/biomet/25.3-4.285}{On the likelihood that one unknown probability exceeds another in view of the evidence of two samples}.
+\emph{Biometrika}, 25(3--4), 285--294.
+
+\bibitem{agrawal}
+S.~Agrawal and N.~Goyal (2012).
+\href{https://proceedings.mlr.press/v23/agrawal12.html}{Analysis of Thompson sampling for the multi-armed bandit problem}.
+In \emph{Proceedings of the 25th Annual Conference on Learning Theory},
+PMLR 23, 39.1--39.26.
+
+\end{thebibliography}
 
 \end{document}
