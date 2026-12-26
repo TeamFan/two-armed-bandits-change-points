@@ -150,11 +150,11 @@ For arm 1, the first-change term in \eqref{eq:bias3b} must be retained while pha
 \begin{equation}\label{eq:range_bias}
 \mathcal B_i(t)\le\frac{n_{i,1}}{m_i}|\mu_i-\mu_i''|+\frac{n_{i,2}}{m_i}|\mu_i'-\mu_i''|\le\alpha_{i,2}(t).
 \end{equation}
-Once $q_{i,2}(t)\ge w$, the window contains only phase-3 observations and its mixing bias vanishes. Renewal is therefore measured in post-change pulls of the corresponding arm, not in calendar rounds.
+Once $q_{i,2}(t)\ge w$, the window contains only phase-3 observations and its mixing bias vanishes. The $w$ fresh pulls can take many more than $w$ rounds when the policy rarely selects arm $i$.
 
 \subsection*{(iii) One window for both change points?}
 
-A common window can be suitable when the two phases have comparable precision and renewal requirements. In general, its choice depends on the post-change gaps, jump magnitudes and available fresh samples, not only on whether one or two arms change. The asymmetry nevertheless favours different memory lengths in a more flexible design: retaining arm 2's history at $\tau_1$, and refreshing both potentially changed arms at $\tau_2$. With the fixed-window mechanism in the question, these requirements must be balanced by a common $w$.
+The choice of $w$ depends on the gap after each change, the size of each jump and how often the policy samples each arm. At $\tau_1$ the past rewards of arm 2 still estimate its current mean. At $\tau_2$ both histories can carry bias. A policy with separate windows could retain the observations of arm 2 through the first change and renew both histories at the second. With a common window, both phases must meet the same precision and renewal requirements.
 
 Let $g>0$ be the current inter-arm gap. On the confidence event,
 \[
