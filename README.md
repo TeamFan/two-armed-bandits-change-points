@@ -1,78 +1,65 @@
-# Two-Armed Bandits with Change Points and Noisy Observations
+# Two-armed bandits with change points and noisy observations
 
-A two-armed stochastic bandit with two known change points, studied in theory and
-in simulation:
+[Report](report/main.pdf) · [Download PDF](https://github.com/TeamFan/two-armed-bandits-change-points/raw/refs/heads/main/report/main.pdf) · [LaTeX](report/main.tex) · [Simulator](src/cpbandits.py) · [Citation](CITATION.cff)
 
-* **(a)** a Hoeffding bound for means of sub-Gaussian samples, with proof;
-* **(b)** a UCB rule for the first phase with a high-probability regret bound
-  `R(τ₁) = O(log τ₁ / Δ)`;
-* **(c)** error bounds for a sliding-window estimator whose window mixes samples
-  from up to three phases (only arm 1 changes at τ₁, both arms may change at τ₂),
-  and whether one window size can serve both change points;
-* **(d)** confidence bounds when every observation carries Laplace noise with a
-  per-round cost ε_t = c / b_t, and how to allocate a fixed budget.
+A window indexed by pulls keeps the last observations of an arm even
+when the policy stops playing it. Once both windows fill, identical
+confidence bonuses cancel. A poor estimate can then keep the better arm
+out of play after a change.
 
-The [report](report/main.pdf) derives finite-sample bounds for adaptive selections,
-then compares window and restart policies on independent simulation streams.
+The [analysis](report/theory.tex) bounds the error from sampling,
+observations from earlier phases and additive Laplace noise. In the
+simulations, only arm 1 changes after round 10,000. Both arms may change
+after round 20,000. The policy knows the change times and affected arms,
+and the experiment ends at round 30,000.
 
-| Folder | Content |
-|---|---|
-| [`src/cpbandits.py`](src/cpbandits.py) | Vectorized simulator: environment, phase-1 UCB, sliding-window variants, Laplace noise schedules and radii |
-| [`src/run_experiments.py`](src/run_experiments.py) | One stage per part of the exercise; writes `results/` |
-| [`src/paired.py`](src/paired.py) | Paired comparisons of policies and recovery spending |
-| [`src/noisy_posterior.py`](src/noisy_posterior.py) | Posterior sampling with the Bernoulli–Laplace likelihood |
-| [`results/`](results) | CSV results and figures used by the report |
-| [`report/`](report) | LaTeX source and compiled PDF |
-| [`tests/`](tests) | Unit tests (window statistics against a brute-force recomputation, radii, budget schedules) |
+## Which observations should a policy keep?
 
-## Running
+In scenario S1, adding the fraction of stale observations to the index
+reduces mean third-phase pseudo-regret from 2,907 to 14 at 50 pulls per
+arm. Restarting a Bernoulli posterior for each affected arm gives the
+lowest mean loss over the two later phases in all three scenarios.
 
-```bash
-pip install -r requirements.txt
-python -m unittest discover -s tests       # < 1 s
-python src/run_experiments.py              # all stages, about 3 minutes
-python src/paired.py
-python src/noisy_posterior.py
-cd report && tectonic main.tex             # or latexmk -pdf main.tex
-```
-
-The change-point experiments use 30,000 rounds with changes after rounds
-10,000 and 20,000. Each window sweep uses 200 independent replications.
-Each policy comparison uses 500 fresh replications, with shared reward uniforms
-and separate streams for decision randomisation. The concentration experiments
-also include Gaussian and Rademacher observations.
-
-## Findings
-
-* With full windows, the two equal UCB radii cancel. A policy can keep
-  selecting the worse arm indefinitely. A bonus equal to the stale fraction
-  reduces phase-3 mean regret in S1 from 2,907 to 14 at 50 pulls per arm.
-* A single window selected for both post-change phases has a different
-  optimum in S2, where the gap changes from 0.1 to 0.6. The grid selects
-  100 pulls, midway between the two phase-wise choices on a log scale.
-* Restarting a Bernoulli posterior only for the affected arms gives the lowest
-  combined mean loss among the four policies in the paired comparison.
-
-| Scenario | Selected window | Window with bonus | UCB reset | Bounded UCB reset | Posterior reset |
-|---|---:|---:|---:|---:|---:|
+| Scenario | Pulls per arm | Window with bonus | UCB reset | Bounded UCB reset | Posterior reset |
+| --- | ---: | ---: | ---: | ---: | ---: |
 | S1, two reversals | 50 | 29.68 | 195.13 | 60.02 | 16.35 |
 | S2, unequal gaps | 100 | 72.47 | 210.74 | 77.75 | 20.94 |
 | S3, common shift | 50 | 28.40 | 197.62 | 60.04 | 16.07 |
 
-The table measures combined pseudo-regret after the first change. The
-[paired results](results/paired_policies.csv) include tail losses and standard
-errors of differences. The same phase-1 UCB rule starts each pair.
+The [window sweep](results/window_sweep.csv) uses 200 replications
+per setting. With those choices fixed, each [paired comparison](results/paired_policies.csv)
+uses 500 fresh replications, a common first-phase rule and shared reward
+uniforms. Each entry is the mean cumulative pseudo-regret in phases 2
+and 3. The posterior policy uses [Thompson sampling](https://proceedings.mlr.press/v23/agrawal12.html).
 
-## Laplace observations
+## Spending a fixed noise budget
 
-In S1, allocating 25% of the total budget to the two recovery periods reduces
-post-change regret for the 100-pull window by 11.21 and increases full-horizon
-regret by 4.31. The [likelihood policy](results/noisy_posterior.csv) uses
-the known scale of each release. At the same budget, moving from uniform
-spending to 25% for recovery reduces its full-horizon regret from 54.19 to
-45.04 on 500 independent test pairs.
+With Laplace scale *b* each release costs *c/b*. In S1, allocating 25%
+of the budget to the two recovery periods reduces post-change regret
+by 11.21 for the 100-pull window but raises full-horizon regret by 4.31.
 
-On a [separate set of paired runs](results/initialization.csv), assigning
-one eighth of the budget to the start of each phase, including initial
-learning, reduces mean loss to 34.85 compared with 43.16 for two recovery
-blocks and 53.12 for a uniform schedule.
+![Effect of the recovery budget on regret for different windows](results/figures/budget_allocation.png)
+
+Using the [Bernoulli–Laplace likelihood](src/noisy_posterior.py) changes
+that trade-off. On [500 paired runs](results/noisy_posterior.csv),
+the same reallocation lowers mean full-horizon regret from 54.19 to
+45.04. A [separate experiment](results/initialization.csv) includes
+initial learning. Reserving one eighth of the total budget for the start
+of each phase gives mean regret 34.85, compared with 43.16 for two
+recovery blocks and 53.12 for uniform spending.
+
+## Reproduction
+
+The PDF builds from the archived figures with `latexmk -cd -pdf report/main.tex`.
+To reproduce the simulations, run the commands below from the repository
+root. The [run settings](results/run_info.json) record the base seed
+20260929 for the window and concentration experiments. The paired
+experiments use separate seeds.
+
+```bash
+python -m pip install -r requirements.txt
+python -m unittest discover -s tests
+python src/run_experiments.py
+python src/paired.py
+python src/noisy_posterior.py
+```
