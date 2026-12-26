@@ -7,3 +7,11 @@ report/*.log
 report/*.out
 report/*.toc
 report/*.synctex.gz
+
+# LaTeX intermediates
+*.fls
+*.fdb_latexmk
+
+# Local raster copies of report figures
+/results/figures/*.png
+!/results/figures/budget_allocation.png
