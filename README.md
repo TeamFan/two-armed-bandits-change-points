@@ -1,6 +1,6 @@
 # Two-armed bandits with change points and noisy observations
 
-[Report](report/main.pdf) · [Download PDF](https://github.com/TeamFan/two-armed-bandits-change-points/raw/refs/heads/main/report/main.pdf) · [LaTeX](report/main.tex) · [Simulator](src/cpbandits.py) · [Citation](CITATION.cff)
+[Read PDF](https://teamfan.github.io/two-armed-bandits-change-points/bandits-with-change-points.pdf) · [GitHub](report/main.pdf) · [LaTeX](report/main.tex) · [Simulator](src/cpbandits.py) · [Citation](CITATION.cff)
 
 A window indexed by pulls keeps the last observations of an arm even
 when the policy stops playing it. Once both windows fill, identical
