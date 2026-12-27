@@ -2,7 +2,7 @@
 
 \subsection{Simulation design}
 
-The experiments use Bernoulli rewards. Their centered log moment
+The experiments use Bernoulli rewards. Their centred log moment
 generating function is bounded by $\lambda^2/8$, so both the general
 radius and its bounded-reward refinement apply. The window sweep
 uses $T=30{,}000$, $\tau_1=10{,}000$, $\tau_2=20{,}000$ and 200 runs
@@ -100,7 +100,7 @@ Each point in Figure~\ref{fig:window} uses one value of $w$ across
 both changes. For each choice we simulate 200 trajectories and measure
 regret separately in phases~2 and~3. Table~\ref{tab:window} gives the
 minimum of each phase mean over the grid. The two minima can come
-from different policies. The common window minimizes the sum of the
+from different policies. The common window minimises the sum of the
 two means at the same $w$. The reset policies keep all observations
 since each arm's last restart and supply horizontal reference lines.
 
@@ -201,7 +201,7 @@ The bounded radius reduces the cost of exploring after resets by more than half.
 
 \paragraph{Coverage of the confidence radius.} Figure~\ref{fig:coverage} compares three radii for means of $n$ Bernoulli$(1/2)$ rewards with added $\mathrm{Laplace}(0,b)$ noise ($4\times10^5$ samples per point): the noise-free radius from \eqref{eq:hoeffding}, a radius that only inflates the variance proxy to $1+2b^2$, and the full radius \eqref{eq:rb}. At $b=1$ the largest miscoverage of the noise-free radius is $1.47$ times $\delta=0.05$ and about $23$ times $\delta=10^{-3}$; at $b=2$ it reaches $174$ times $\delta=10^{-3}$. The variance-only radius is adequate at $\delta=0.05$ but fails in the tail, at $\delta=10^{-3}$ for single observations ($1.3\delta$ for $b=1$, $3.1\delta$ for $b=2$) and for $n=2$ at $b=2$ ($1.4\delta$), because the Laplace distribution is not sub-Gaussian. The largest empirical miscoverage for \eqref{eq:rb} is $0.0421\delta$. The contrast is strongest for short samples, where the linear tail term contributes most.
 
-\paragraph{Preferred window length under noise.} Figure~\ref{fig:noisewindow} repeats the window sweep of scenario S1 for the bias-aware policy with a constant scale $b\in\{0,0.25,0.5,1\}$ and the noisy radius \eqref{eq:noisy_sw}. The window that minimizes the regret after $\tau_1$ grows with the noise: $w=50$ for $b\le0.25$, $100$ for $b=0.5$ and $200$ for $b=1$, where the total regret after $\tau_1$ is $29$, $36$, $70$ and $174$ respectively. Small windows suffer most from the noise ($w=50$: $15\to225$ in phase~2 as $b$ goes from $0$ to $1$), while for $w\ge1{,}000$ the renewal cost dominates much of the variation. This is the direction predicted by \eqref{eq:wnoise}: noisier observations require more averaging, at the price of slower renewal.
+\paragraph{Preferred window length under noise.} Figure~\ref{fig:noisewindow} repeats the window sweep of scenario S1 for the bias-aware policy with a constant scale $b\in\{0,0.25,0.5,1\}$ and the noisy radius \eqref{eq:noisy_sw}. The window that minimises the regret after $\tau_1$ grows with the noise: $w=50$ for $b\le0.25$, $100$ for $b=0.5$ and $200$ for $b=1$, where the total regret after $\tau_1$ is $29$, $36$, $70$ and $174$ respectively. Small windows suffer most from the noise ($w=50$: $15\to225$ in phase~2 as $b$ goes from $0$ to $1$), while for $w\ge1{,}000$ the renewal cost dominates much of the variation. This is the direction predicted by \eqref{eq:wnoise}: noisier observations require more averaging, at the price of slower renewal.
 
 \begin{figure}[H]
 \centering
@@ -232,7 +232,12 @@ With $c=1$ and total expenditure $E=2T$, uniform spending gives $b_t=0.5$. Alloc
 
 At $w=100$, increasing $\rho$ to $0.25$ reduces mean post-change regret from $69.30$ to $58.10$ (difference $-11.21$, paired standard error $1.33$). It increases phase-1 regret by $15.51$. The net effect is an increase of $4.31$ over the horizon (standard error $2.13$). The long window $w=3{,}000$ benefits more in absolute terms, saving $26.62$ after the changes and $11.10$ in total. Its total loss of $1{,}557.87$ remains far above the $257.12$ of the short window with uniform spending. Relative gains in Figure~\ref{fig:budget} must therefore be read together with the absolute loss.
 
-\paragraph{A likelihood for noisy rewards.}
+\paragraph{Does the same allocation help a posterior policy?}
+The 100-pull window loses more in phase~1 than it gains later. To
+see how that trade-off depends on the learning rule, we return to the
+posterior policy. Unlike the noiseless comparison in
+Table~\ref{tab:paired}, it now learns from noisy rewards from the
+first round.
 Laplace observations can fall outside $[0,1]$. For Bernoulli success probability $p$, marginalising the latent reward gives the density
 \[
  f(y\mid p,b)=\frac{(1-p)e^{-|y|/b}+p e^{-|y-1|/b}}{2b}.
@@ -240,20 +245,23 @@ Laplace observations can fall outside $[0,1]$. For Bernoulli success probability
 Use a uniform prior on $p_j=(j-1/2)/M$, $j=1,\ldots,M$. Each observed
 $y$ multiplies the chosen arm's weights by $f(y\mid p_j,b_t)$ before
 normalisation. Thompson sampling draws once per arm from these weights
-and breaks ties uniformly. The policy starts in round one. At $\tau_1$
+and breaks ties uniformly. At $\tau_1$
 only arm~1 restarts, so arm~2 retains its posterior. At $\tau_2$ both
 arms return to the uniform prior.
 
-With $M=80$ and 500 runs, mean total losses at the five increasing shares
-were $55.32$, $44.82$, $47.47$, $57.93$ and $88.15$. We selected
-$\rho=0.25$ and used 500 fresh pairs at $M=160$ to compare it with
-uniform spending. Mean loss fell from $54.19$ to $45.04$
-(difference $-9.15$, 95\% paired interval $[-10.18,-8.12]$).
-Phase~1 cost $3.02$ more and the two later phases saved $12.18$.
+With $M=80$ we compare five recovery shares
+$\rho\in\{2/15,0.25,0.40,0.55,0.70\}$ on 500 paths.
+The lowest mean total loss occurs at $\rho=0.25$. We compare that
+share with uniform spending on 500 fresh pairs using $M=160$.
+The extra cost of $3.02$ in phase~1 is smaller than the saving of
+$12.18$ over the two later phases. Mean total loss falls from $54.19$
+to $45.04$ (paired difference $-9.15$, 95\% interval $[-10.18,-8.12]$).
 
 \par\noindent\begin{minipage}{\linewidth}
 \paragraph{Including initial learning in the recovery budget.}
-The rise in phase-1 loss suggests a third allocation. Give the first $2{,}000$ rounds of \emph{each} phase $E/8$. Each opening round then costs $3.75$, the same rate as in the two recovery periods at $\rho=0.25$. Allocate the remaining $5E/8$ evenly across $24{,}000$ rounds, or $1.5625$ per round. This changes when the learner receives precise observations while keeping the sum $6{,}000(3.75)+24{,}000(1.5625)=60{,}000$.\par
+Initial learning also starts from a diffuse prior. On a separate
+set of paths we therefore compare both previous schedules with one
+that gives the first $2{,}000$ rounds of \emph{each} phase $E/8$. Each opening round then costs $3.75$, the same rate as in the two recovery periods at $\rho=0.25$. Allocate the remaining $5E/8$ evenly across $24{,}000$ rounds, or $1.5625$ per round. This changes when the learner receives precise observations while keeping the sum $6{,}000(3.75)+24{,}000(1.5625)=60{,}000$.\par
 \smallskip
 \captionsetup{type=table}
 \centering\small
@@ -270,10 +278,13 @@ All three openings &12.01 &11.40 &11.44 &34.85 &37.52 \\
 \end{tabular}
 \end{minipage}\par\medskip
 
-The three-block allocation saves $8.31$ relative to the two-block rule (95\% paired interval $[7.31,9.30]$). Almost all of this gain comes from the first phase. The later losses rise by only $0.37$ in total (Table~\ref{tab:open}). A new arm starts with a diffuse prior. Precise early observations affect many subsequent choices, whereas a draw near the end of a phase has little time to affect the ranking.
+The three-block allocation saves $8.31$ relative to the two-block rule (95\% paired interval $[7.31,9.30]$). Almost all of this gain comes from the first phase. The later losses rise by only $0.37$ in total (Table~\ref{tab:open}). An early observation can affect many subsequent choices, whereas a draw near the end of a phase has little time to affect the ranking.
 
-Uniform spending minimizes total noise variance, yet it gives the
-highest mean regret of these three schedules. The difference reflects
-the timing of information. Here the phase boundaries are known and
-equally spaced. With unknown dates the learner would also have to
-decide when to start each recovery block.
+The useful life of an observation depends on how the policy retains
+it. A pull window can preserve an obsolete ranking for a whole phase,
+whereas a restart discards information on a known date. In S1 the
+posterior policy benefits most among the three allocations from
+precise observations at the start of every phase, including the first.
+Uniform spending minimises total noise variance but gives the highest
+mean regret here. With unknown change dates the learner would also
+have to decide when to restart.

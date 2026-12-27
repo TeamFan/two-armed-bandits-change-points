@@ -37,7 +37,7 @@ and 3. The posterior policy uses [Thompson sampling](https://proceedings.mlr.pre
 ## Spending a fixed noise budget
 
 With Laplace scale *b* each release costs *c/b*. Uniform spending
-minimizes the sum of the noise variances. The [paired budget comparison](results/paired_budget.csv) asks
+minimises the sum of the noise variances. The [paired budget comparison](results/paired_budget.csv) asks
 when a more precise observation affects later decisions. In S1, allocating 25%
 of the budget to the two recovery periods reduces post-change regret
 by 11.21 for the 100-pull window but raises full-horizon regret by 4.31.

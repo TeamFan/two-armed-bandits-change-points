@@ -3,7 +3,7 @@
 
 At each of $T$ rounds a learner chooses one of two arms and observes
 only its reward. Potential rewards $X_{i,t}$ are independent across
-arms and rounds. Their means are $\mu_i(t)$ and the centered variables
+arms and rounds. Their means are $\mu_i(t)$ and the centred variables
 are $1$-sub-Gaussian,
 \[
 \mathbb E\bigl[e^{\lambda(X_{i,t}-\mu_i(t))}\bigr]\le e^{\lambda^2/2},\qquad \forall\lambda\in\mathbb R,
@@ -44,7 +44,7 @@ R(a{:}b)=\sum_{t=a}^b\Bigl(\max_i\mu_i(t)-\mu_{I_t}(t)\Bigr).
 \]
 Write $H=\tau_1$. For $\Delta>0$, let $i^\star$ and $j$ be the optimal and suboptimal arms in the first phase. Then $\mu_{i^\star}-\mu_j=\Delta$ and $R(1{:}H)=\Delta N_j(H)$. If $\Delta=0$, the pseudo-regret is zero; if $H=1$, it is at most $\Delta$. Assume henceforth that $H\ge2$ and $\Delta>0$.
 
-\paragraph{Concentration at adaptive sample sizes.} Let $(\mathcal F_t)$ be the observation filtration, including the policy's independent randomization, so that $I_t$ is $\mathcal F_{t-1}$-measurable. With $\xi_t=X_{I_t,t}-\mu_{I_t}(t)$, independence implies $\mathbb E[e^{\lambda\xi_t}\mid\mathcal F_{t-1}]\le e^{\lambda^2/2}$. Fix an arm $i$ and deterministic pull indices $a+1,\dots,a+m$. Set
+\paragraph{Concentration at adaptive sample sizes.} Let $(\mathcal F_t)$ be the observation filtration, including the policy's independent randomisation, so that $I_t$ is $\mathcal F_{t-1}$-measurable. With $\xi_t=X_{I_t,t}-\mu_{I_t}(t)$, independence implies $\mathbb E[e^{\lambda\xi_t}\mid\mathcal F_{t-1}]\le e^{\lambda^2/2}$. Fix an arm $i$ and deterministic pull indices $a+1,\dots,a+m$. Set
 \[
 A_s=\mathbf 1\{I_s=i,\ a<N_i(s-1)+1\le a+m\},\qquad C_t=\sum_{s\le t}A_s,\qquad S_t=\sum_{s\le t}A_s\xi_s.
 \]
@@ -70,7 +70,7 @@ with arbitrary tie-breaking. The policy uses only past observations and the pres
 \[
 \mu_{i^\star}\le\widehat\mu_{i^\star}(t)+r_H(N_{i^\star}(t-1))\le\widehat\mu_j(t)+r_H(N_j(t-1))\le\mu_j+2r_H(N_j(t-1)).
 \]
-Thus $\Delta\le2\sqrt{2L_H/N_j(t-1)}$, i.e.\ $N_j(t-1)\le 8L_H/\Delta^2$. Apply this inequality to the last post-initialization pull of $j$ and add one for that pull. If no such pull occurs, $N_j(H)=1$. In either case $N_j(H)\le1+8L_H/\Delta^2$. Together with $N_j(H)\le H$, this yields, with probability at least $1-\delta$,
+Thus $\Delta\le2\sqrt{2L_H/N_j(t-1)}$, i.e.\ $N_j(t-1)\le 8L_H/\Delta^2$. Apply this inequality to the last post-initialisation pull of $j$ and add one for that pull. If no such pull occurs, $N_j(H)=1$. In either case $N_j(H)\le1+8L_H/\Delta^2$. Together with $N_j(H)\le H$, this yields, with probability at least $1-\delta$,
 \begin{equation}\label{eq:ucb_bound}
 R(1{:}H)\le\min\Bigl\{H\Delta,\ \Delta+\frac{8\log(4H/\delta)}{\Delta}\Bigr\}.
 \end{equation}
@@ -97,9 +97,9 @@ Fix an integer $1\le w\le T$. At the start of round $t$, let $\mathcal W_i(t)$ c
 \]
 Write $B_i(t)=\overline\mu_i(t)-\mu_i(t)$ and
 $\mathcal B_i(t)=|B_i(t)|$. The term $B_i(t)$ measures the effect
-of mixing rewards from different phases along the realized path.
+of mixing rewards from different phases along the realised path.
 The window itself depends on past outcomes, so conditioning on the
-selected window need not center the sampling error. Pathwise,
+selected window need not centre the sampling error. Pathwise,
 \begin{equation}\label{eq:decomp}
 \widehat\mu_i^{\mathrm{SW}}(t)-\mu_i(t)=\frac1{m_i(t)}\sum_{s\in\mathcal W_i(t)}\bigl(X_{i,s}-\mu_i(s)\bigr)+B_i(t).
 \end{equation}
@@ -111,7 +111,7 @@ the simultaneous bound
 \begin{equation}\label{eq:sw_bound}
 |\widehat\mu_i^{\mathrm{SW}}(t)-\mu_i(t)|\le r(m_i(t))+\mathcal B_i(t)
 \end{equation}
-with probability at least $1-\delta$, for both arms and every nonempty window. An empty window is initialized by sampling its arm.
+with probability at least $1-\delta$, for both arms and every nonempty window. An empty window is initialised by sampling its arm.
 
 For $t>\tau_k$, write
 \[
@@ -191,6 +191,14 @@ For nonzero post-change gaps, the sufficient statistical scales are $L_T/(\Delta
 
 A two-arm shift need not be more difficult for ranking. If phase-1 observations have disappeared, $d_{1,2}=d_{2,2}=d$, and both stale fractions equal $\alpha$, then $B_1=B_2=-\alpha d$. This common bias cancels in the estimated gap. The jump directions and the sampling proportions must therefore enter the choice of $w$. The sampling policy must also ensure fresh observations of each affected arm, since its window does not change while it is unselected.
 
+\paragraph{A persistent error in the arm ranking.}
+Consider deterministic rewards with first-phase means $(0.1,0.4)$.
+With $w=1$, both windows are full after the initial two pulls. If arm~1
+then rises to $0.7$, the two equal confidence radii cancel and the
+learner selects arm~2. Each pull returns $0.4$, leaving both indices
+unchanged. Plain window UCB thus loses $0.3H_2$ in a second phase of
+length $H_2$, however long it lasts.
+
 \paragraph{Regret of a bias-aware index.}
 Let $a_i(t)$ be the fraction in the window from before the most recent possible change of arm $i$, with $a_2(t)=0$ throughout phase~2. For rewards in $[0,1]$, \eqref{eq:range_bias} gives $|B_i|\le a_i$. On the simultaneous event for this fixed $w$, the index $U_i=\widehat\mu_i^{\rm SW}+r(m_i)+a_i$ then satisfies
 \[
@@ -214,10 +222,9 @@ $T=30{,}000$, $g=0.3$ and $\delta=1/T$ give a threshold of about
 $1{,}956$ pulls. The bound leaves the performance of shorter
 windows to the numerical comparison.
 
-\paragraph{A persistent error in the arm ranking.}
-Consider deterministic rewards and a full window of observations equal to $0.1$ for arm~1 and $0.4$ for arm~2. Such a history occurs with $w=1$ and first-phase means $(0.1,0.4)$ after the two initial pulls. When arm~1 rises to $0.7$, the two equal radii cancel. Every pull of arm~2 returns $0.4$ and preserves both indices. Plain window UCB consequently loses $0.3H_2$ in the second phase. The stale fraction makes the magnitude of the possible error visible in the selection rule.
-
-For an alternative policy with resets at the known dates, apply \eqref{eq:block} to pull counts measured from each deterministic restart of an arm. For that arm the segment lengths sum to $T$, so at most $T$ prefixes enter the union bound even if the number of pulls in each segment is random. If the rewards are in $[0,1]$, Hoeffding's lemma \cite{hoeffding} bounds the centred log moment generating function by $\lambda^2/8$. This replaces $r(m)$ by $r(m)/2$ and reduces the sufficient count for a fresh arm from $8L_T/g^2$ to $2L_T/g^2$.
+\paragraph{Restarting an affected arm.}
+The same information about changes also lets the learner discard
+outdated observations. To analyse a restart, apply \eqref{eq:block} to pull counts measured from each deterministic restart of an arm. For that arm the segment lengths sum to $T$, so at most $T$ prefixes enter the union bound even if the number of pulls in each segment is random. If the rewards are in $[0,1]$, Hoeffding's lemma \cite{hoeffding} bounds the centred log moment generating function by $\lambda^2/8$. This replaces $r(m)$ by $r(m)/2$ and reduces the sufficient count for a fresh arm from $8L_T/g^2$ to $2L_T/g^2$.
 
 \section{Learning from noisy rewards at a fixed budget}\label{sec:noise}
 
@@ -258,7 +265,7 @@ For the noisy sliding-window estimator
 $\widetilde\mu_i^{\mathrm{SW}}(t)=m_i(t)^{-1}
 \sum_{s\in\mathcal W_i(t)}Y_s$, the predictable mean before a pull
 is still $\mu_i(s)$. Thus the deterministic algebra of~\eqref{eq:decomp}
-leaves $B_i(t)$ unchanged for the realized choices. The conditional
+leaves $B_i(t)$ unchanged for the realised choices. The conditional
 moment bound controls the residual without conditioning on future
 choices. For constant $b$, the completed-block argument
 of~\eqref{eq:block} gives
@@ -276,7 +283,7 @@ The corresponding simultaneous bound is
 Fix a pull-index block of length $m$ and a candidate maximum scale
 $\beta$. In the predictable selector $A_s$ of Section~\ref{sec:ucb},
 stop including observations before the first selected pull with
-$b_s>\beta$. Write $S$ for the resulting sum of centered noisy
+$b_s>\beta$. Write $S$ for the resulting sum of centred noisy
 rewards and $V$ for the sum of the corresponding $1+2b_s^2$.
 For $0<\lambda<1/\beta$, multiplying the conditional bounds
 in~\eqref{eq:subgamma} gives
@@ -313,13 +320,13 @@ w\gtrsim\frac{(1+b^2)L_T}{g^2}+\frac{bL_T}g,
 \end{equation}
 with a sufficiently large universal constant, together with total mixing bias below $g/2$. Equations \eqref{eq:wnoise} and \eqref{eq:renewal} determine the precision--adaptation trade-off: more accurate recovery observations can support a smaller window and shorten the period of uncertain arm choices.
 
-A concrete budget-feasible family is obtained by partitioning the horizon into initialization, post-change recovery and stable blocks $\mathcal I_\ell$ of lengths $h_\ell$. Choose positive allocations $E_\ell$ with $\sum_\ell E_\ell=E$, and set
+A concrete budget-feasible family is obtained by partitioning the horizon into initialisation, post-change recovery and stable blocks $\mathcal I_\ell$ of lengths $h_\ell$. Choose positive allocations $E_\ell$ with $\sum_\ell E_\ell=E$, and set
 \begin{equation}\label{eq:blocks}
 \varepsilon_t=\frac{E_\ell}{h_\ell},\qquad b_t=\frac{ch_\ell}{E_\ell},\qquad t\in\mathcal I_\ell.
 \end{equation}
 Then $\sum_t\varepsilon_t=\sum_\ell h_\ell(E_\ell/h_\ell)=E$. A predetermined partition and allocation yield a schedule covered by \eqref{eq:noisy_sw_tv}.
 
-\paragraph{Variance minimization across recovery periods.}
+\paragraph{Variance minimisation across recovery periods.}
 Suppose each round in block $\ell$ has a fixed positive weight $a_\ell$.
 The total weighted variance of the added noise is
 \[

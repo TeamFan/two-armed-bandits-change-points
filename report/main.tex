@@ -29,7 +29,18 @@
 \maketitle
 
 \begin{abstract}
-A sliding window indexed by pulls can retain an obsolete ranking indefinitely after a change in reward means. For two arms and two known change dates, we derive a simultaneous error bound that separates sampling fluctuations from the fraction of stale rewards. Adding that fraction to the selection index yields a finite recovery bound. With Bernoulli rewards, a posterior policy that restarts only the affected arms incurs lower average regret than the best common window selected on a separate simulation grid. With Laplace observations, reallocating expenditure to the recovery periods can improve post-change decisions while increasing loss over the full horizon.
+After a change in rewards, how quickly can a learner correct an
+outdated ranking of two arms? If each arm retains its last $w$ pulls,
+the estimate for an unplayed arm never changes. We show that the usual
+window index can then select the worse arm for an entire phase. When
+the dates and affected arms are known, adding the fraction of stale
+observations to the index bounds the number of suboptimal pulls for
+sufficiently long windows. In three Bernoulli simulations, restarting
+the posterior of each affected arm gives lower mean post-change regret
+than the best common window selected in a separate sweep. With noisy
+observations, spending more of a fixed budget just after each change
+helps the learner recover, but the cost of less precise observations
+in the first phase can outweigh that gain.
 \end{abstract}
 
 \input{theory}
