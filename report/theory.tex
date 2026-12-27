@@ -1,7 +1,10 @@
 \section{Regret before the first change}\label{sec:setting}
 \subsection{The reward process}
 
-Consider a 2-armed stochastic bandit over $T$ rounds. The reward $X_{i,t}$ from arm $i$ at round $t$ is independent and $1$-sub-Gaussian, i.e.
+At each of $T$ rounds a learner chooses one of two arms and observes
+only its reward. Potential rewards $X_{i,t}$ are independent across
+arms and rounds. Their means are $\mu_i(t)$ and the centered variables
+are $1$-sub-Gaussian,
 \[
 \mathbb E\bigl[e^{\lambda(X_{i,t}-\mu_i(t))}\bigr]\le e^{\lambda^2/2},\qquad \forall\lambda\in\mathbb R,
 \]
@@ -92,7 +95,11 @@ Fix an integer $1\le w\le T$. At the start of round $t$, let $\mathcal W_i(t)$ c
 \[
 \widehat\mu_i^{\mathrm{SW}}(t)=\frac1{m_i(t)}\sum_{s\in\mathcal W_i(t)}X_{i,s},\qquad \overline\mu_i(t)=\frac1{m_i(t)}\sum_{s\in\mathcal W_i(t)}\mu_i(s).
 \]
-Let $B_i(t)=\overline\mu_i(t)-\mu_i(t)$ be the signed mixing bias and $\mathcal B_i(t)=|B_i(t)|$. Then
+Write $B_i(t)=\overline\mu_i(t)-\mu_i(t)$ and
+$\mathcal B_i(t)=|B_i(t)|$. The term $B_i(t)$ measures the effect
+of mixing rewards from different phases along the realized path.
+The window itself depends on past outcomes, so conditioning on the
+selected window need not center the sampling error. Pathwise,
 \begin{equation}\label{eq:decomp}
 \widehat\mu_i^{\mathrm{SW}}(t)-\mu_i(t)=\frac1{m_i(t)}\sum_{s\in\mathcal W_i(t)}\bigl(X_{i,s}-\mu_i(s)\bigr)+B_i(t).
 \end{equation}
@@ -189,7 +196,23 @@ Let $a_i(t)$ be the fraction in the window from before the most recent possible 
 \[
  \mu_i(t)\le U_i(t)\le \mu_i(t)+2r(m_i)+2a_i(t).
 \]
-Give an empty window infinite index. Whenever a suboptimal arm $j$ with a nonempty window is chosen, $g\le2r(m_j)+2a_j$. After $w$ pulls of $j$ in the current phase its stale fraction is zero and $m_j=w$. If $w>8L_T/g^2$, a further selection would violate the inequality. Consequently the phase pseudo-regret is at most $g\min\{w,H_k\}$ for a phase of length $H_k$. For an unchanged suboptimal arm the same argument bounds the number of pulls by $1+\lfloor8L_T/g^2\rfloor$ when $w$ exceeds that threshold. This argument controls loss even if the optimal arm has yet to fill its window.
+Give an empty window infinite index. If a suboptimal arm $j$ is chosen with
+a nonempty window, optimism implies $g\le2r(m_j)+2a_j$. After $w$
+pulls in the current phase its window is full and fresh. When
+$w>8L_T/g^2$ we have $2r(w)<g$, which precludes a further selection.
+For a phase of length $H_k$ and regret $R_k$ this proves
+\[
+ \Pr\{R_k\le g\min(w,H_k)\}\ge 1-\delta,\qquad
+ \mathbb E R_k\le g\min(w,H_k)+\delta g(H_k-w)_+.
+\]
+The expectation bound uses $R_k\le gH_k$ on the exceptional paths.
+For an unchanged suboptimal arm in phase two, $a_j=0$ throughout,
+so at most $1+\lfloor8L_T/g^2\rfloor$ selections suffice under
+the same window condition. Neither estimate requires a full window
+on the optimal arm. For S1 in Section~\ref{sec:experiments},
+$T=30{,}000$, $g=0.3$ and $\delta=1/T$ give a threshold of about
+$1{,}956$ pulls. The bound leaves the performance of shorter
+windows to the numerical comparison.
 
 \paragraph{A persistent error in the arm ranking.}
 Consider deterministic rewards and a full window of observations equal to $0.1$ for arm~1 and $0.4$ for arm~2. Such a history occurs with $w=1$ and first-phase means $(0.1,0.4)$ after the two initial pulls. When arm~1 rises to $0.7$, the two equal radii cancel. Every pull of arm~2 returns $0.4$ and preserves both indices. Plain window UCB consequently loses $0.3H_2$ in the second phase. The stale fraction makes the magnitude of the possible error visible in the selection rule.
@@ -231,7 +254,14 @@ r_b(n,\delta)=\sqrt{\frac{2(1+2b^2)\log(2/\delta)}n}+\frac{b\log(2/\delta)}n.
 \end{equation}
 Thus Laplace noise adds a variance contribution and a linear tail term; replacing the variance parameter alone does not give the full bound.
 
-For the noisy sliding-window estimator $\widetilde\mu_i^{\mathrm{SW}}(t)=m_i(t)^{-1}\sum_{s\in\mathcal W_i(t)}Y_s$, the added noise has mean zero, so the bias term $B_i(t)$ in \eqref{eq:decomp} is unchanged. For constant $b$, the conditional exponential-moment argument used in \eqref{eq:block}, followed by a union bound over the windows, gives
+For the noisy sliding-window estimator
+$\widetilde\mu_i^{\mathrm{SW}}(t)=m_i(t)^{-1}
+\sum_{s\in\mathcal W_i(t)}Y_s$, the predictable mean before a pull
+is still $\mu_i(s)$. Thus the deterministic algebra of~\eqref{eq:decomp}
+leaves $B_i(t)$ unchanged for the realized choices. The conditional
+moment bound controls the residual without conditioning on future
+choices. For constant $b$, the completed-block argument
+of~\eqref{eq:block} gives
 \begin{equation}\label{eq:noisy_sw}
 |\widetilde\mu_i^{\mathrm{SW}}(t)-\mu_i(t)|\le\mathcal B_i(t)+\sqrt{\frac{2(1+2b^2)L_T}{m_i(t)}}+\frac{bL_T}{m_i(t)}
 \end{equation}
@@ -243,7 +273,27 @@ The corresponding simultaneous bound is
 \begin{equation}\label{eq:noisy_sw_tv}
 |\widetilde\mu_i^{\mathrm{SW}}(t)-\mu_i(t)|\le\mathcal B_i(t)+\frac{2\sqrt{V_i(t)L_*}+b_{i,*}(t)L_*}{m_i(t)}.
 \end{equation}
-To obtain it, apply the conditional form of \eqref{eq:subgamma} to each pull-index block, stopping before any observation with scale greater than a candidate maximum $\beta$. For a block of length $m$ with this maximum, $m+2\beta^2\le V\le m(1+2\beta^2)$; at most $D_T$ dyadic ranges suffice. Within each range, an upper endpoint $v$ satisfies $V\le v\le2V$, which replaces $\sqrt{2vx}$ by $2\sqrt{Vx}$. The union bound over at most $2T$ windows, $K$ maxima and $D_T$ ranges has failure probability at most $4TKD_Te^{-x}$; take $x=L_*$. Since $K\le T$, $L_*=O(\log(T/\delta))$.
+Fix a pull-index block of length $m$ and a candidate maximum scale
+$\beta$. In the predictable selector $A_s$ of Section~\ref{sec:ucb},
+stop including observations before the first selected pull with
+$b_s>\beta$. Write $S$ for the resulting sum of centered noisy
+rewards and $V$ for the sum of the corresponding $1+2b_s^2$.
+For $0<\lambda<1/\beta$, multiplying the conditional bounds
+in~\eqref{eq:subgamma} gives
+\[
+ \mathbb E\exp\!\left(\lambda S-
+ \frac{\lambda^2 V}{2(1-\beta\lambda)}\right)\le1.
+\]
+Hence $\Pr\{|S|\ge\sqrt{2vx}+\beta x,\ V\le v\}\le2e^{-x}$ by
+the same choice of $\lambda$ with $v$ in place of $V_n$.
+On paths where the block is complete and has maximum $\beta$,
+no pull was dropped and
+$m+2\beta^2\le V\le m(1+2\beta^2)$. The ratio of the endpoints
+is at most $m\le T$. The $D_T$ dyadic endpoints starting at
+$m+2\beta^2$ therefore include one with $V\le v\le2V$.
+Taking a union bound over at most $2T$ blocks, $K$ maxima and
+$D_T$ endpoints gives failure probability at most
+$4TKD_T e^{-x}$. Setting $x=L_*$ proves~\eqref{eq:noisy_sw_tv}.
 
 \paragraph{Window length under a spending constraint.} Uniform expenditure gives $\varepsilon_t=E/T$ and $b_t=cT/E$, so the statistical radius of a full window is
 \begin{equation}\label{eq:uniform}

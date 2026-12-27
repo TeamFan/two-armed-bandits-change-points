@@ -38,6 +38,22 @@ class TestRadius(unittest.TestCase):
 
 
 class TestSchedule(unittest.TestCase):
+    def test_many_levels(self):
+        n = 160
+        scale = np.linspace(.25, 1., n)
+        schedule = NoiseSchedule.blocks(n, [(i+1, i+1) for i in range(n)], 1/scale)
+        np.testing.assert_allclose(schedule.b(), scale)
+        env = Environment(n, 60, 120, ENV.means)
+        result = simulate(env, PolicyConfig("sw_bias", 7), 2, 12, noise=schedule)
+        self.assertTrue(np.isfinite(result.regret).all())
+
+    def test_budget_domain(self):
+        for budget in [0., -1., np.inf]:
+            with self.assertRaises(ValueError):
+                NoiseSchedule.blocks(10, [(1, 10)], [budget])
+        with self.assertRaises(ValueError):
+            NoiseSchedule.blocks(10, [(1, 10)], [1., 2.])
+
     def test_budget_is_respected(self):
         blocks = [(1, 100), (101, 150), (151, 300)]
         sch = NoiseSchedule.blocks(300, blocks, [40.0, 30.0, 30.0], c=1.0)

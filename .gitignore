@@ -15,3 +15,5 @@ report/*.synctex.gz
 # Local raster copies of report figures
 /results/figures/*.png
 !/results/figures/budget_allocation.png
+
+/results/quick/

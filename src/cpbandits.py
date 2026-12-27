@@ -69,7 +69,10 @@ class NoiseSchedule:
 
     def __post_init__(self) -> None:
         self.levels = np.asarray(self.levels, dtype=float)
-        self.level_of_round = np.asarray(self.level_of_round, dtype=np.int8)
+        self.level_of_round = np.asarray(self.level_of_round, dtype=np.intp)
+        if (self.level_of_round.ndim != 1 or np.any(self.level_of_round < 0)
+                or np.any(self.level_of_round >= len(self.levels))):
+            raise ValueError("invalid schedule level")
         assert self.levels.ndim == 1 and len(self.levels) >= 1, "levels must be non-empty 1D"
         assert np.all(self.levels >= 0.0), "Laplace scales must be nonnegative"
         assert np.all(np.diff(self.levels) >= 0.0), "levels must be sorted ascending"
@@ -88,16 +91,23 @@ class NoiseSchedule:
 
         Blocks with the same scale share a level, so the schedule has K <= len(blocks) levels.
         """
+        if len(blocks) != len(budgets) or T < 1 or not np.isfinite(c) or c <= 0:
+            raise ValueError("each block needs one budget and a positive sensitivity")
         b_round = np.empty(T)
         covered = np.zeros(T, dtype=bool)
         for (s, e), E_l in zip(blocks, budgets):
+            if not 1 <= s <= e <= T or not np.isfinite(E_l) or E_l <= 0:
+                raise ValueError("invalid block or budget")
             h = e - s + 1
             b_round[s - 1:e] = c * h / E_l
             assert not covered[s - 1:e].any(), "blocks overlap"
             covered[s - 1:e] = True
         assert covered.all(), "blocks must partition 1..T"
-        levels, inv = np.unique(np.round(b_round, 12), return_inverse=True)
-        return NoiseSchedule(levels, inv.astype(np.int8))
+        # Merge equal rates up to rounding of the block allocation.
+        rounded = np.round(b_round, 12)
+        scale = np.where(rounded > 0., rounded, b_round)
+        levels, inv = np.unique(scale, return_inverse=True)
+        return NoiseSchedule(levels, inv)
 
     @property
     def K(self) -> int:
@@ -201,7 +211,9 @@ def simulate(env: Environment, cfg: PolicyConfig, R: int, seed: int,
     # cumulative (phase-1) statistics
     cum_n = np.zeros((R, 2)); cum_s = np.zeros((R, 2)); cum_V = np.zeros((R, 2)); cum_bmax = np.zeros((R, 2))
     # sliding-window ring buffers over pulls
-    buf_y = np.zeros((R, 2, W)); buf_ph = np.zeros((R, 2, W), dtype=np.int8); buf_lv = np.zeros((R, 2, W), dtype=np.int8)
+    buf_y = np.zeros((R, 2, W))
+    buf_ph = np.zeros((R, 2, W), dtype=np.int8)
+    buf_lv = np.zeros((R, 2, W), dtype=np.min_scalar_type(noise.K - 1))
     ptr = np.zeros((R, 2), dtype=np.int64); m = np.zeros((R, 2), dtype=np.int64)
     s = np.zeros((R, 2)); sb2 = np.zeros((R, 2))
     phcnt = np.zeros((R, 2, 3), dtype=np.int64); lvcnt = np.zeros((R, 2, noise.K), dtype=np.int64)

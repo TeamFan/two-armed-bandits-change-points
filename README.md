@@ -1,6 +1,6 @@
 # Two-armed bandits with change points and noisy observations
 
-[Read PDF](https://teamfan.github.io/two-armed-bandits-change-points/bandits-with-change-points.pdf) · [GitHub](report/main.pdf) · [LaTeX](report/main.tex) · [Simulator](src/cpbandits.py) · [Citation](CITATION.cff)
+[Read PDF](https://teamfan.github.io/two-armed-bandits-change-points/bandits-with-change-points.pdf) · [GitHub](report/main.pdf) · [LaTeX](report/main.tex) · [Simulator](src/cpbandits.py)
 
 [Garivier and Moulines (2011)](https://doi.org/10.1007/978-3-642-24412-4_16)
 discard observations after a fixed number of rounds. The
@@ -37,7 +37,7 @@ and 3. The posterior policy uses [Thompson sampling](https://proceedings.mlr.pre
 ## Spending a fixed noise budget
 
 With Laplace scale *b* each release costs *c/b*. Uniform spending
-minimizes the sum of the noise variances. The regret comparison asks
+minimizes the sum of the noise variances. The [paired budget comparison](results/paired_budget.csv) asks
 when a more precise observation affects later decisions. In S1, allocating 25%
 of the budget to the two recovery periods reduces post-change regret
 by 11.21 for the 100-pull window but raises full-horizon regret by 4.31.
@@ -58,7 +58,10 @@ The PDF builds from the archived figures with `latexmk -cd -pdf report/main.tex`
 To reproduce the simulations, run the commands below from the repository
 root. The [run settings](results/run_info.json) record the base seed
 20260929 for the window and concentration experiments. The paired
-experiments use separate seeds.
+experiments use separate seeds. Both `run_experiments.py` and `paired.py`
+accept `--no-plot` for numerical output alone. The `--quick` option
+of `run_experiments.py` writes to `results/quick/`. The paired comparisons
+read the full window sweep in `results/`.
 
 ```bash
 python -m pip install -r requirements.txt

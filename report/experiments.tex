@@ -2,7 +2,14 @@
 
 \subsection{Simulation design}
 
-The three change-point scenarios use Bernoulli rewards. A centred Bernoulli variable has sub-Gaussian variance proxy $1/4$, so the bounds of Sections~\ref{sec:setting}--\ref{sec:noise} apply. The window sweep uses $T=30{,}000$, $\tau_1=10{,}000$, $\tau_2=20{,}000$ and 200 runs per configuration. The paired comparisons use 500 fresh runs. The simulator (\texttt{src/cpbandits.py}) vectorizes the replications and keeps, for each arm, a ring buffer of its last $w$ observations together with the phase in which each was collected, so the stale fractions $\alpha_{i,k}(t)$ of \eqref{eq:alpha} are available exactly. Its window statistics are checked against a direct recomputation in the unit tests.
+The experiments use Bernoulli rewards. Their centered log moment
+generating function is bounded by $\lambda^2/8$, so both the general
+radius and its bounded-reward refinement apply. The window sweep
+uses $T=30{,}000$, $\tau_1=10{,}000$, $\tau_2=20{,}000$ and 200 runs
+per setting. Each arm retains the phase label of every observation
+in its window. This makes the stale fraction in~\eqref{eq:alpha}
+observable from the known change dates. Separate streams of 500
+runs evaluate the policies chosen from the sweep.
 
 \paragraph{Policies.} The noiseless window sweep and paired restart comparisons share
 the phase-1 UCB rule \eqref{eq:ucb} with $\delta=\tau_1^{-2}$.
@@ -105,13 +112,6 @@ gap for sampling fluctuations once both windows are full. To certify
 the ranking, the difference in mixing biases must also lie below
 $g/2$ in absolute value.
 
-\begin{figure}[H]
-\centering
-\includegraphics[width=\linewidth]{window_sweep.pdf}
-\caption{Regret in phase 2 (top) and phase 3 (bottom) against the window size; dashed lines are the reset variants; 95\% confidence intervals over 200 runs.}
-\label{fig:window}
-\end{figure}
-
 \begin{table}[H]
 \centering
 \small
@@ -138,6 +138,16 @@ S3 & SW-UCB & 50 & 13.1 & $\le 1{,}000$ & 0.0 \\
 \end{tabular}
 \end{table}
 
+\begin{figure}[H]
+\centering
+\includegraphics[width=\linewidth]{window_sweep.pdf}
+\caption{Mean pseudo-regret in phase 2 (top) and phase 3 (bottom).
+Dashed lines denote the reset rules. Window means below one appear
+at one on the logarithmic axis. Bars show $1.96$ Monte Carlo standard
+errors over 200 runs.}
+\label{fig:window}
+\end{figure}
+
 \paragraph{Persistence of stale rankings.}
 In S1 the mean loss in phase~3 ranges from $2{,}865$ to $3{,}000$ for plain SW-UCB with $w\le5{,}000$, close to the maximum of $3{,}000$. Once both windows fill, their radii cancel. Evidence about the newly optimal arm~1 remains scarce because the policy still ranks it below arm~2. At $w=50$, the bonus reduces this loss from $2{,}907$ to $14$. A short window can achieve low mean regret even when some rankings
 are wrong. The simultaneous bound guards against errors throughout
@@ -161,7 +171,14 @@ retained observations, draw
 \[
 \theta_i\sim\operatorname{Beta}(1+S_i,1+n_i-S_i),\qquad I_t=\arg\max_i\theta_i
 \]
-independently across arms. Clearing both counts restores the uniform prior on a changed arm. At the first change, arm~2 keeps all its observations. Each pair shares the same phase-1 UCB decisions and a uniform draw per round for the reward. An independent stream supplies the posterior draws. All policies observe the change dates and affected arms; the simulator alone uses the means to realise rewards and score actions.
+independently across arms. The prior is uniform on a restarted arm.
+Arm~2 keeps all its observations at the first change. Within a pair
+of simulations the two policies share phase-1 decisions. At each
+round, a common uniform draw $U_t$ gives each policy reward
+$\mathbf 1\{U_t<\mu_{I_t}(t)\}$. This couples the two trajectories
+while preserving the Bernoulli law of the selected reward in each.
+Posterior sampling uses a separate stream. All policies know the
+change dates and affected arms. Only the simulator observes the means.
 
 \begin{table}[htbp]
 \centering\small
@@ -184,14 +201,14 @@ The bounded radius reduces the cost of exploring after resets by more than half.
 
 \paragraph{Coverage of the confidence radius.} Figure~\ref{fig:coverage} compares three radii for means of $n$ Bernoulli$(1/2)$ rewards with added $\mathrm{Laplace}(0,b)$ noise ($4\times10^5$ samples per point): the noise-free radius from \eqref{eq:hoeffding}, a radius that only inflates the variance proxy to $1+2b^2$, and the full radius \eqref{eq:rb}. At $b=1$ the largest miscoverage of the noise-free radius is $1.47$ times $\delta=0.05$ and about $23$ times $\delta=10^{-3}$; at $b=2$ it reaches $174$ times $\delta=10^{-3}$. The variance-only radius is adequate at $\delta=0.05$ but fails in the tail, at $\delta=10^{-3}$ for single observations ($1.3\delta$ for $b=1$, $3.1\delta$ for $b=2$) and for $n=2$ at $b=2$ ($1.4\delta$), because the Laplace distribution is not sub-Gaussian. The largest empirical miscoverage for \eqref{eq:rb} is $0.0421\delta$. The contrast is strongest for short samples, where the linear tail term contributes most.
 
+\paragraph{Preferred window length under noise.} Figure~\ref{fig:noisewindow} repeats the window sweep of scenario S1 for the bias-aware policy with a constant scale $b\in\{0,0.25,0.5,1\}$ and the noisy radius \eqref{eq:noisy_sw}. The window that minimizes the regret after $\tau_1$ grows with the noise: $w=50$ for $b\le0.25$, $100$ for $b=0.5$ and $200$ for $b=1$, where the total regret after $\tau_1$ is $29$, $36$, $70$ and $174$ respectively. Small windows suffer most from the noise ($w=50$: $15\to225$ in phase~2 as $b$ goes from $0$ to $1$), while for $w\ge1{,}000$ the renewal cost dominates much of the variation. This is the direction predicted by \eqref{eq:wnoise}: noisier observations require more averaging, at the price of slower renewal.
+
 \begin{figure}[H]
 \centering
 \includegraphics[width=\linewidth]{noise_coverage.pdf}
 \caption{Miscoverage divided by $\delta$ (values below the Monte Carlo resolution are shown at the floor); the dashed line is the nominal level.}
 \label{fig:coverage}
 \end{figure}
-
-\paragraph{Preferred window length under noise.} Figure~\ref{fig:noisewindow} repeats the window sweep of scenario S1 for the bias-aware policy with a constant scale $b\in\{0,0.25,0.5,1\}$ and the noisy radius \eqref{eq:noisy_sw}. The window that minimizes the regret after $\tau_1$ grows with the noise: $w=50$ for $b\le0.25$, $100$ for $b=0.5$ and $200$ for $b=1$, where the total regret after $\tau_1$ is $29$, $36$, $70$ and $174$ respectively. Small windows suffer most from the noise ($w=50$: $15\to225$ in phase~2 as $b$ goes from $0$ to $1$), while for $w\ge1{,}000$ the renewal cost dominates much of the variation. This is the direction predicted by \eqref{eq:wnoise}: noisier observations require more averaging, at the price of slower renewal.
 
 \begin{figure}[H]
 \centering

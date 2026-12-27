@@ -5,8 +5,8 @@
     python src/run_experiments.py --quick         # fewer replications (smoke test)
 
 Stages: hoeffding (a), ucb (b), estimation (c)(i)-(ii), window (c)(iii),
-noise_coverage, noise_window, budget (d).  Results go to results/*.csv and
-results/figures/*.{pdf,png}.  Every stage is seeded and deterministic.
+noise_coverage, noise_window (d).  Results go to results/*.csv and
+results/figures/*.pdf. Paired allocations are compared by paired.py.
 """
 from __future__ import annotations
 
@@ -20,10 +20,7 @@ import zlib
 
 import numpy as np
 import pandas as pd
-import matplotlib
-
-matplotlib.use("Agg")
-import matplotlib.pyplot as plt  # noqa: E402
+plt = None
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(HERE)
@@ -34,8 +31,6 @@ RES = os.path.join(ROOT, "results")
 FIG = os.path.join(RES, "figures")
 BASE_SEED = 20260929
 
-plt.rcParams.update({"font.size": 9, "axes.grid": True, "grid.alpha": 0.3, "figure.dpi": 150,
-                     "savefig.bbox": "tight", "axes.spines.top": False, "axes.spines.right": False})
 COLORS = {"sw": "#c0392b", "sw_bias": "#1f6fb2", "reset": "#2e8b57", "reset_all": "#8e44ad"}
 LABELS = {"sw": "SW-UCB (no reset)", "sw_bias": "bias-aware SW-UCB", "reset": "arm-aware reset",
           "reset_all": "reset both arms"}
@@ -56,8 +51,7 @@ def seed(tag: str) -> int:
 
 def save(fig, name):
     os.makedirs(FIG, exist_ok=True)
-    for ext in ("pdf", "png"):
-        fig.savefig(os.path.join(FIG, f"{name}.{ext}"))
+    fig.savefig(os.path.join(FIG, f"{name}.pdf"))
     plt.close(fig)
 
 
@@ -86,17 +80,18 @@ def stage_hoeffding(R):
     df = pd.DataFrame(rows)
     df.to_csv(os.path.join(RES, "hoeffding.csv"), index=False)
     assert (df.empirical <= df.bound + 3 * np.sqrt(df.bound * (1 - df.bound) / n_rep) + 1e-12).all()
-    fig, axes = plt.subplots(1, 3, figsize=(9, 2.6), sharey=True)
-    for ax, n in zip(axes, (5, 20, 100)):
-        d = df[df.n == n]
-        for dist, st in zip(("gaussian", "rademacher", "bernoulli(1/2)"), ("-", "--", ":")):
-            dd = d[d.dist == dist]
-            ax.semilogy(dd.t, np.maximum(dd.empirical, 1 / n_rep), st, label=dist)
-        b = d[d.dist == "gaussian"]
-        ax.semilogy(b.t, b.bound, "k", lw=1.8, label=r"$2e^{-nt^2/2}$")
-        ax.set_title(f"n = {n}"); ax.set_xlabel("t"); ax.set_ylim(1 / n_rep, 1.5)
-    axes[0].set_ylabel(r"$P(|\hat\mu_n-\mu|\geq t)$"); axes[0].legend(fontsize=7)
-    save(fig, "hoeffding")
+    if plt is not None:
+        fig, axes = plt.subplots(1, 3, figsize=(9, 2.6), sharey=True)
+        for ax, n in zip(axes, (5, 20, 100)):
+            d = df[df.n == n]
+            for dist, st in zip(("gaussian", "rademacher", "bernoulli(1/2)"), ("-", "--", ":")):
+                dd = d[d.dist == dist]
+                ax.semilogy(dd.t, np.maximum(dd.empirical, 1 / n_rep), st, label=dist)
+            b = d[d.dist == "gaussian"]
+            ax.semilogy(b.t, b.bound, "k", lw=1.8, label=r"$2e^{-nt^2/2}$")
+            ax.set_title(f"n = {n}"); ax.set_xlabel("t"); ax.set_ylim(1 / n_rep, 1.5)
+        axes[0].set_ylabel(r"$P(|\hat\mu_n-\mu|\geq t)$"); axes[0].legend(fontsize=7)
+        save(fig, "hoeffding")
     return dict(mc_samples=n_rep)
 
 
@@ -117,17 +112,18 @@ def stage_ucb(R):
                              violations=int((reg > bound + 1e-9).sum()), runs=R))
     df = pd.DataFrame(rows)
     df.to_csv(os.path.join(RES, "ucb_phase1.csv"), index=False)
-    fig, axes = plt.subplots(1, 2, figsize=(8, 2.8))
-    for gap, c in zip((0.1, 0.2, 0.3, 0.5), plt.cm.viridis(np.linspace(0, 0.85, 4))):
-        d = df[df.gap == gap]
-        axes[0].plot(d.H, d.regret_mean, "o-", color=c, label=fr"$\Delta={gap}$")
-        axes[0].plot(d.H, d.bound, "--", color=c, lw=1)
-        axes[1].plot(np.log(d.H), d.regret_mean * gap, "o-", color=c, label=fr"$\Delta={gap}$")
-    axes[0].set_xscale("log"); axes[0].set_yscale("log"); axes[0].set_xlabel(r"$\tau_1$")
-    axes[0].set_ylabel("phase-1 regret"); axes[0].set_title("mean regret (solid) vs bound (4) (dashed)")
-    axes[1].set_xlabel(r"$\log\tau_1$"); axes[1].set_ylabel(r"$\Delta\cdot R(1{:}\tau_1)$")
-    axes[1].set_title(r"$\Delta R$ grows linearly in $\log\tau_1$"); axes[1].legend(fontsize=7)
-    save(fig, "ucb_phase1")
+    if plt is not None:
+        fig, axes = plt.subplots(1, 2, figsize=(8, 2.8))
+        for gap, c in zip((0.1, 0.2, 0.3, 0.5), plt.cm.viridis(np.linspace(0, 0.85, 4))):
+            d = df[df.gap == gap]
+            axes[0].plot(d.H, d.regret_mean, "o-", color=c, label=fr"$\Delta={gap}$")
+            axes[0].plot(d.H, d.bound, "--", color=c, lw=1)
+            axes[1].plot(np.log(d.H), d.regret_mean * gap, "o-", color=c, label=fr"$\Delta={gap}$")
+        axes[0].set_xscale("log"); axes[0].set_yscale("log"); axes[0].set_xlabel(r"$\tau_1$")
+        axes[0].set_ylabel("phase-1 regret"); axes[0].set_title("mean regret (solid) vs bound (4) (dashed)")
+        axes[1].set_xlabel(r"$\log\tau_1$"); axes[1].set_ylabel(r"$\Delta\cdot R(1{:}\tau_1)$")
+        axes[1].set_title(r"$\Delta R$ grows linearly in $\log\tau_1$"); axes[1].legend(fontsize=7)
+        save(fig, "ucb_phase1")
     return dict(total_violations=int(df.violations.sum()))
 
 
@@ -164,22 +160,23 @@ def stage_estimation(R):
                          bias=np.nanmean(np.abs(bias[sl]), axis=1), bb=np.nanmean(bb[sl], axis=1))
     df = pd.DataFrame(rows)
     df.to_csv(os.path.join(RES, "estimation_bounds.csv"), index=False)
-    fig, axes = plt.subplots(2, 2, figsize=(9, 4.6), sharex=True)
-    for col, w in enumerate((1000, 3000)):
-        c = curves[w]
-        for arm in (0, 1):
-            ax = axes[arm, col]
-            ax.plot(c["t"], c["err"][:, arm], color="k", lw=1, label=r"mean $|\hat\mu^{SW}_i-\mu_i(t)|$")
-            ax.plot(c["t"], c["bias"][:, arm], color="#c0392b", lw=1.2, label=r"mixing bias $|B_i(t)|$")
-            ax.plot(c["t"], c["r"][:, arm] + c["bb"][:, arm], color="#1f6fb2", lw=1.2, label="bound (8)/(12)")
-            ax.plot(c["t"], c["r"][:, arm], ":", color="#1f6fb2", lw=1, label=r"sampling term $r(m)$")
-            for tau in (TAU1, TAU2):
-                ax.axvline(tau, color="grey", lw=0.8, ls="--")
-            ax.set_title(f"arm {arm + 1}, w = {w}")
-            ax.set_ylim(0, 1.0)
-    axes[1, 0].set_xlabel("round t"); axes[1, 1].set_xlabel("round t"); axes[0, 0].legend(fontsize=7)
-    save(fig, "estimation_bounds")
-    return dict(rows=rows)
+    if plt is not None:
+        fig, axes = plt.subplots(2, 2, figsize=(9, 4.6), sharex=True)
+        for col, w in enumerate((1000, 3000)):
+            c = curves[w]
+            for arm in (0, 1):
+                ax = axes[arm, col]
+                ax.plot(c["t"], c["err"][:, arm], color="k", lw=1, label=r"mean $|\hat\mu^{SW}_i-\mu_i(t)|$")
+                ax.plot(c["t"], c["bias"][:, arm], color="#c0392b", lw=1.2, label=r"mixing bias $|B_i(t)|$")
+                ax.plot(c["t"], c["r"][:, arm] + c["bb"][:, arm], color="#1f6fb2", lw=1.2, label="bound (8)/(12)")
+                ax.plot(c["t"], c["r"][:, arm], ":", color="#1f6fb2", lw=1, label=r"sampling term $r(m)$")
+                for tau in (TAU1, TAU2):
+                    ax.axvline(tau, color="grey", lw=0.8, ls="--")
+                ax.set_title(f"arm {arm + 1}, w = {w}")
+                ax.set_ylim(0, 1.0)
+        axes[1, 0].set_xlabel("round t"); axes[1, 1].set_xlabel("round t"); axes[0, 0].legend(fontsize=7)
+        save(fig, "estimation_bounds")
+    return {}
 
 
 # --------------------------------------------------------------------------- (c)(iii)
@@ -198,27 +195,28 @@ def stage_window(R):
     df = pd.DataFrame(rows)
     df.to_csv(os.path.join(RES, "window_sweep.csv"), index=False)
     L_T = math.log(4 * T * T)
-    fig, axes = plt.subplots(2, 3, figsize=(10, 5), sharex=True)
-    for j, sc in enumerate(SCENARIOS):
-        g = env_of(sc).gaps()
-        for i, ph in enumerate((1, 2)):
-            ax = axes[i, j]
-            for variant in ("sw", "sw_bias"):
-                d = df[(df.scenario == sc) & (df.variant == variant)]
-                ax.errorbar(d.window, np.maximum(d[f"p{ph}_mean"], 1.0), yerr=d[f"p{ph}_se"] * 1.96, fmt="o-",
-                            ms=3, color=COLORS[variant], label=LABELS[variant], capsize=2)
-            for variant in ("reset", "reset_all"):
-                v = df[(df.scenario == sc) & (df.variant == variant)][f"p{ph}_mean"].iloc[0]
-                ax.axhline(v, color=COLORS[variant], ls="--", lw=1, label=LABELS[variant])
-            wstar = predicted_window(g[ph], L_T)
-            if wstar <= 2 * T:
-                ax.axvline(wstar, color="grey", ls=":", lw=1)
-            ax.set_xscale("log"); ax.set_yscale("log"); ax.set_ylim(0.7, 4000)
-            ax.set_title(f"{sc}, phase {ph + 1} (gap {g[ph]:.2f})", fontsize=9)
-        axes[1, j].set_xlabel("window w (pulls per arm)")
-    axes[0, 0].set_ylabel("regret in phase 2"); axes[1, 0].set_ylabel("regret in phase 3 (values < 1 shown at 1)")
-    axes[0, 0].legend(fontsize=6.5, loc="upper left")
-    save(fig, "window_sweep")
+    if plt is not None:
+        fig, axes = plt.subplots(2, 3, figsize=(10, 5), sharex=True)
+        for j, sc in enumerate(SCENARIOS):
+            g = env_of(sc).gaps()
+            for i, ph in enumerate((1, 2)):
+                ax = axes[i, j]
+                for variant in ("sw", "sw_bias"):
+                    d = df[(df.scenario == sc) & (df.variant == variant)]
+                    ax.errorbar(d.window, np.maximum(d[f"p{ph}_mean"], 1.0), yerr=d[f"p{ph}_se"] * 1.96, fmt="o-",
+                                ms=3, color=COLORS[variant], label=LABELS[variant], capsize=2)
+                for variant in ("reset", "reset_all"):
+                    v = df[(df.scenario == sc) & (df.variant == variant)][f"p{ph}_mean"].iloc[0]
+                    ax.axhline(v, color=COLORS[variant], ls="--", lw=1, label=LABELS[variant])
+                wstar = predicted_window(g[ph], L_T)
+                if wstar <= 2 * T:
+                    ax.axvline(wstar, color="grey", ls=":", lw=1)
+                ax.set_xscale("log"); ax.set_yscale("log"); ax.set_ylim(0.7, 4000)
+                ax.set_title(f"{sc}, phase {ph + 1} (gap {g[ph]:.2f})", fontsize=9)
+            axes[1, j].set_xlabel("window w (pulls per arm)")
+        axes[0, 0].set_ylabel("regret in phase 2"); axes[1, 0].set_ylabel("regret in phase 3 (values < 1 shown at 1)")
+        axes[0, 0].legend(fontsize=6.5, loc="upper left")
+        save(fig, "window_sweep")
     return {}
 
 
@@ -259,23 +257,24 @@ def stage_noise_coverage(R):
                                  miss_full=float((dev > r_full).mean())))
     df = pd.DataFrame(rows)
     df.to_csv(os.path.join(RES, "noise_coverage.csv"), index=False)
-    fig, axes = plt.subplots(2, 3, figsize=(9, 4.6), sharex=True)
-    for r_, delta in enumerate((0.05, 0.001)):
-        for ax, b in zip(axes[r_], (0.25, 1.0, 2.0)):
-            d = df[(df.b == b) & (df.delta == delta)]
-            floor = 0.5 / n_rep / delta
-            ax.plot(d.n, np.maximum(d.miss_naive / delta, floor), "o-", color="#c0392b", ms=3, label="noise-free radius")
-            ax.plot(d.n, np.maximum(d.miss_variance_only / delta, floor), "s-", color="#e67e22", ms=3,
-                    label="variance term only")
-            ax.plot(d.n, np.maximum(d.miss_full / delta, floor), "^-", color="#1f6fb2", ms=3, label="full radius")
-            ax.axhline(1.0, color="k", ls="--", lw=1)
-            ax.set_xscale("log"); ax.set_yscale("log"); ax.set_ylim(floor * 0.75, 350 if delta == 0.001 else 15)
-            ax.set_title(rf"$b={b}$, $\delta={delta}$", fontsize=9)
-        axes[r_, 0].set_ylabel(r"miscoverage / $\delta$")
-    for ax in axes[1]:
-        ax.set_xlabel("n")
-    axes[0, 0].legend(fontsize=7)
-    save(fig, "noise_coverage")
+    if plt is not None:
+        fig, axes = plt.subplots(2, 3, figsize=(9, 4.6), sharex=True)
+        for r_, delta in enumerate((0.05, 0.001)):
+            for ax, b in zip(axes[r_], (0.25, 1.0, 2.0)):
+                d = df[(df.b == b) & (df.delta == delta)]
+                floor = 0.5 / n_rep / delta
+                ax.plot(d.n, np.maximum(d.miss_naive / delta, floor), "o-", color="#c0392b", ms=3, label="noise-free radius")
+                ax.plot(d.n, np.maximum(d.miss_variance_only / delta, floor), "s-", color="#e67e22", ms=3,
+                        label="variance term only")
+                ax.plot(d.n, np.maximum(d.miss_full / delta, floor), "^-", color="#1f6fb2", ms=3, label="full radius")
+                ax.axhline(1.0, color="k", ls="--", lw=1)
+                ax.set_xscale("log"); ax.set_yscale("log"); ax.set_ylim(floor * 0.75, 350 if delta == 0.001 else 15)
+                ax.set_title(rf"$b={b}$, $\delta={delta}$", fontsize=9)
+            axes[r_, 0].set_ylabel(r"miscoverage / $\delta$")
+        for ax in axes[1]:
+            ax.set_xlabel("n")
+        axes[0, 0].legend(fontsize=7)
+        save(fig, "noise_coverage")
     return dict(mc_samples=n_rep)
 
 
@@ -294,63 +293,54 @@ def stage_noise_window(R):
                 rows.append(dict(b=b, window=w, aware=False, **phase_stats(res.phase_regret(env))))
     df = pd.DataFrame(rows)
     df.to_csv(os.path.join(RES, "noise_window.csv"), index=False)
-    fig, axes = plt.subplots(1, 2, figsize=(8, 2.8), sharex=True)
-    for b, c in zip((0.0, 0.25, 0.5, 1.0), plt.cm.plasma(np.linspace(0, 0.8, 4))):
-        d = df[(df.b == b) & df.aware]
+    if plt is not None:
+        fig, axes = plt.subplots(1, 2, figsize=(8, 2.8), sharex=True)
+        for b, c in zip((0.0, 0.25, 0.5, 1.0), plt.cm.plasma(np.linspace(0, 0.8, 4))):
+            d = df[(df.b == b) & df.aware]
+            for ax, ph in zip(axes, (1, 2)):
+                ax.errorbar(d.window, d[f"p{ph}_mean"], yerr=1.96 * d[f"p{ph}_se"], fmt="o-", ms=3, color=c,
+                            capsize=2, label=f"b = {b}")
+                best = d.window.iloc[int(np.argmin(d[f"p{ph}_mean"].values))]
+                ax.plot(best, d[f"p{ph}_mean"].min(), "*", color=c, ms=10)
         for ax, ph in zip(axes, (1, 2)):
-            ax.errorbar(d.window, d[f"p{ph}_mean"], yerr=1.96 * d[f"p{ph}_se"], fmt="o-", ms=3, color=c,
-                        capsize=2, label=f"b = {b}")
-            best = d.window.iloc[int(np.argmin(d[f"p{ph}_mean"].values))]
-            ax.plot(best, d[f"p{ph}_mean"].min(), "*", color=c, ms=10)
-    for ax, ph in zip(axes, (1, 2)):
-        ax.set_xscale("log"); ax.set_yscale("log"); ax.set_xlabel("window w")
-        ax.set_title(f"phase {ph + 1}: regret of bias-aware SW-UCB")
-    axes[0].set_ylabel("regret"); axes[0].legend(fontsize=7)
-    save(fig, "noise_window")
+            ax.set_xscale("log"); ax.set_yscale("log"); ax.set_xlabel("window w")
+            ax.set_title(f"phase {ph + 1}: regret of bias-aware SW-UCB")
+        axes[0].set_ylabel("regret"); axes[0].legend(fontsize=7)
+        save(fig, "noise_window")
     return {}
 
 
-def stage_budget(R):
-    env = env_of("S1")
-    h = 2000
-    E = 2.0 * T  # c = 1: uniform spending gives b_t = c T / E = 0.5
-    blocks = [(1, TAU1), (TAU1 + 1, TAU1 + h), (TAU1 + h + 1, TAU2), (TAU2 + 1, TAU2 + h), (TAU2 + h + 1, T)]
-    lengths = np.array([e - s + 1 for s, e in blocks], float)
-    rec = np.array([False, True, False, True, False])
-    rho0 = lengths[rec].sum() / T
-    rows = []
-    for rho in (rho0, 0.25, 0.4, 0.55, 0.7):
-        budgets = np.where(rec, rho * E * lengths / lengths[rec].sum(), (1 - rho) * E * lengths / lengths[~rec].sum())
-        noise = NoiseSchedule.blocks(T, blocks, list(budgets))
-        assert abs(noise.total_cost() - E) < 1e-6 * E
-        b_rec, b_stab = noise.b()[TAU1], noise.b()[0]
-        for w in (300, 1000, 3000):
-            res = simulate(env, PolicyConfig("sw_bias", window=w), R=R, noise=noise, seed=seed(f"bud{rho:.3f}{w}"))
-            rows.append(dict(rho=rho, uniform=bool(abs(rho - rho0) < 1e-12), b_recovery=b_rec, b_stable=b_stab,
-                             window=w, **phase_stats(res.phase_regret(env))))
-    df = pd.DataFrame(rows)
-    df.to_csv(os.path.join(RES, "budget_allocation.csv"), index=False)
-    return dict(E=E, h=h, rho_uniform=rho0)
-
-
 STAGES = {"hoeffding": stage_hoeffding, "ucb": stage_ucb, "estimation": stage_estimation,
-          "window": stage_window, "noise_coverage": stage_noise_coverage, "noise_window": stage_noise_window,
-          "budget": stage_budget}
+          "window": stage_window, "noise_coverage": stage_noise_coverage, "noise_window": stage_noise_window}
 
 
 def main():
+    global plt, RES, FIG
     ap = argparse.ArgumentParser()
+    ap.add_argument("--no-plot", action="store_true", help="compute the numerical tables only")
     ap.add_argument("--stage", choices=list(STAGES) + ["all"], default="all")
     ap.add_argument("--quick", action="store_true", help="few replications (smoke test)")
     args = ap.parse_args()
+    if not args.no_plot:
+        import matplotlib
+        matplotlib.use("Agg")
+        import matplotlib.pyplot as plt
+        plt.rcParams.update({"font.size": 9, "axes.grid": True, "grid.alpha": 0.3, "figure.dpi": 150,
+                             "savefig.bbox": "tight", "axes.spines.top": False, "axes.spines.right": False})
+    if args.quick:
+        RES = os.path.join(ROOT, "results", "quick")
+        FIG = os.path.join(RES, "figures")
     R = 20 if args.quick else 200
     os.makedirs(FIG, exist_ok=True)
     meta_path = os.path.join(RES, "run_info.json")
-    meta = json.load(open(meta_path)) if os.path.exists(meta_path) else {}
+    meta = {}
+    if args.stage != "all" and os.path.exists(meta_path):
+        with open(meta_path) as f:
+            meta = json.load(f)
     for name in (STAGES if args.stage == "all" else [args.stage]):
         t0 = time.time()
         info = STAGES[name](R)
-        meta[name] = dict(replications=R, seconds=round(time.time() - t0, 1), **(info or {}))
+        meta[name] = dict(replications=R, **(info or {}))
         print(f"{name:15s} done in {time.time() - t0:6.1f} s")
     meta["config"] = dict(T=T, tau1=TAU1, tau2=TAU2, base_seed=BASE_SEED, numpy=np.__version__,
                           scenarios={k: v[0] for k, v in SCENARIOS.items()})

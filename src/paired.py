@@ -102,9 +102,15 @@ def plot_budget(df):
 
 
 if __name__ == "__main__":
+    import argparse
     import json
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--no-plot", action="store_true")
+    args = parser.parse_args()
 
     means = json.loads((RESULTS / "run_info.json").read_text())["config"]["scenarios"]
     envs = {k: Environment(T, FIRST, SECOND, means[k]) for k in sorted(means)}
     policy_grid(envs)
-    plot_budget(spending(envs["S1"]))
+    data = spending(envs["S1"])
+    if not args.no_plot:
+        plot_budget(data)
