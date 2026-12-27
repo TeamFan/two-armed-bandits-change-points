@@ -15,7 +15,7 @@ simulations, only arm 1 changes after round 10,000. Both arms may change
 after round 20,000. The policy knows the change times and affected arms,
 and the experiment ends at round 30,000.
 
-## Which observations should a policy keep?
+## Policy performance after a change in rewards
 
 In scenario S1, adding the fraction of stale observations to the index
 reduces mean third-phase pseudo-regret from 2,907 to 14 at 50 pulls per
